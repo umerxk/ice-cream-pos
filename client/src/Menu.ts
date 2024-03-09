@@ -2,7 +2,13 @@ export const delights = [
   {
     label: "Brownie & Ice Cream",
     value: "browine",
-    price: 300,
+    price: 350,
+    category: "delights",
+  },
+  {
+    label: "Only Brownie",
+    value: "Brownie",
+    price: 200,
     category: "delights",
   },
   {
@@ -11,7 +17,9 @@ export const delights = [
     price: 400,
     category: "delights",
   },
+
   {
+  
     label: "Double sauce brownie & ice cream",
     value: "doubleBrownie",
     price: 350,
@@ -20,18 +28,6 @@ export const delights = [
   {
     label: "Triple fudge brownie & ice cream",
     value: "tripleBrownie",
-    price: 400,
-    category: "delights",
-  },
-  {
-    label: "Super fudge sundae",
-    value: "superFudgeSundae",
-    price: 380,
-    category: "delights",
-  },
-  {
-    label: "Tutti frutti",
-    value: "tuttiFrutti",
     price: 400,
     category: "delights",
   },
@@ -47,7 +43,7 @@ export const shakes = [
   {
     label: "Lotus cheesecake shake",
     value: "lotusCheesecakeShake",
-    price: 450,
+    price: 550,
     category: "shakes",
   },
   {
@@ -256,7 +252,7 @@ export const sundaes = [
   {
     label: "lotus Sundae",
     value: "lotusSundae",
-    price: 400,
+    price: 550,
     category: "sundaes",
   },
   {
@@ -343,7 +339,7 @@ export const cones = [
   {
     label: "Water bottle",
     value: "waterBottle",
-    price: 70,
+    price:  60,
     category: "cones",
   },
   {
@@ -540,7 +536,7 @@ export const blizzerd = [
     value: "lotusCheesecakeBlizzard",
     price: {
       small: 225,
-      large: 450,
+      large: 550,
     },
     category: "blizzerd",
   },
