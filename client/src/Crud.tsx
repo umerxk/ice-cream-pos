@@ -353,5 +353,4 @@ function Crud() {
     </div>
   );
 }
-
 export default Crud;
