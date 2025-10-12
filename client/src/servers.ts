@@ -1,4 +1,4 @@
-export const servers = ["U.M", "A.F"];
+export const servers = ["T.J", "F.N", "H.D", "A.Z", "Z.M" ];
 export const tableNo = [
   { value: "1", label: "one" },
   { value: "2", label: "Two" },
