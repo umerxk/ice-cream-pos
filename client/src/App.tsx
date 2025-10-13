@@ -5,6 +5,7 @@ import Login from "./Login";
 import Dashboard from "./Dashboard";
 import { useState, createContext } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
+import OnlineDashboard from "./OnlineDashboard";
 export const UserContext = createContext({
   user: {},
   setCurrentUser: {},
@@ -32,6 +33,7 @@ function App() {
           <Route element={<Login />} path="/login" />
           <Route element={<SignUp />} path="/signup" />
           <Route element={<Dashboard />} path="/dashboard" />
+          <Route element={<OnlineDashboard />} path="/online-dashboard" />
         </Routes>
       </UserContext.Provider>
     </BrowserRouter>

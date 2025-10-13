@@ -1,12 +1,13 @@
 import type { DatePickerProps } from "antd";
-import { DatePicker, Space, Button } from "antd";
+import { DatePicker, Space, Card } from "antd";
+import DateRangePicker from "./DateRangePicker";
 import axios from "axios";
 import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 
 const url = "http://localhost:5001";
 
-const SearchDate = ({ sendToParent, page = 1 }: any) => {
+const SearchDate = ({ sendToParent, page = 1, showRange = false }: any) => {
 
   const [currentDate, setCurrentDate] = useState("");
 
@@ -57,6 +58,7 @@ const SearchDate = ({ sendToParent, page = 1 }: any) => {
   const onChange: DatePickerProps["onChange"] = async (_date, dateString) => {
     setCurrentDate(dateString);
     callDB(dateString);
+    sendToParent((prev: any) => ({ ...prev, singleDate: dateString }));
   };
 
   const callDB = async (dateString: string) => {
@@ -79,13 +81,17 @@ const SearchDate = ({ sendToParent, page = 1 }: any) => {
   }
 
   return (
-    <Space direction="horizontal">
-      <Button onClick={() => getTotalItems("all")} type="primary">
-        GET TOTAL SALE
-      </Button>
-      <h3>OR</h3>
+    <Space direction="horizontal" wrap>
       <p>Search By Date</p>
       <DatePicker size="large" onChange={onChange} />
+      {showRange && (
+        <Card size="small" style={{ background: "#fafafa" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span>Sale between</span>
+            <DateRangePicker sendToParent={sendToParent} />
+          </div>
+        </Card>
+      )}
     </Space>
   );
 };

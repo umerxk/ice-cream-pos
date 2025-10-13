@@ -4,12 +4,39 @@ const fastify = require("fastify");
 const app = fastify();
 const users = require("./Database/UserSchema");
 const orderDB = require("./Database/OrderSchema");
+const DailyCounter = require("./Database/DailyCounter");
 const mongoosed = require("mongoose");
-
+require("dotenv").config();
 app.register(cors);
 
 try {
-  mongoosed.connect("mongodb://127.0.0.1/blog");
+  console.log(process.env.MONGODB_URI);
+  const localMongoUri = "mongodb://localhost/devDB";
+  mongoosed.connect(localMongoUri);
+} catch (e) {
+  console.error(e);
+}
+
+// Secondary connection to MongoDB Atlas for prefixed `/atlas` routes
+let atlasConn: any;
+let AtlasOrder: any;
+let AtlasUser: any;
+let AtlasDailyCounter: any;
+try {
+  const atlasMongoUri = process.env.MONGODB_URI;
+  if (atlasMongoUri) {
+    atlasConn = mongoosed.createConnection(atlasMongoUri, {
+      serverSelectionTimeoutMS: 5000,
+    });
+    atlasConn.on("connected", () => console.log("✅ MongoDB Atlas connected"));
+    atlasConn.on("error", (err: any) => console.error("❌ Atlas connection error:", err?.message || err));
+    // Reuse existing schemas via model.schema for multi-connection setup
+    AtlasOrder = atlasConn.model("Order", orderDB.schema);
+    AtlasUser = atlasConn.model("User", users.schema);
+    AtlasDailyCounter = atlasConn.model("DailyCounter", DailyCounter.schema);
+  } else {
+    console.warn("⚠️  MONGODB_URI not set; /atlas routes will be unavailable");
+  }
 } catch (e) {
   console.error(e);
 }
@@ -59,7 +86,7 @@ const latestRecord = async () => {
     .find({})
     .sort({ orderNumber: -1 })
     .limit(1)
-    .select("orderNumber");
+    .select("orderNumber dailyOrderNumber");
 };
 
 app.get("/latest-order", async (request: any, reply: any) => {
@@ -104,6 +131,79 @@ app.get("/total-sale-by-date/:id", async (request: any, reply: any) => {
   }
   const results = await orderDB.aggregate(customAggregate);
   reply.send(results[0]);
+});
+
+// Total sale between two dates (inclusive of days)
+// GET /total-sale-range?start=YYYY-MM-DD&end=YYYY-MM-DD
+app.get("/total-sale-range", async (request: any, reply: any) => {
+  try {
+    const { start, end } = request.query as { start?: string; end?: string };
+    if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+    const startBounds = formateDate(new Date(start));
+    const endBounds = formateDate(new Date(end));
+
+    const pipeline: any[] = [
+      {
+        $match: {
+          createdAt: {
+            $gt: startBounds.startDate,
+            $lt: endBounds.endDate,
+          },
+        },
+      },
+      { $unwind: "$orderDetails" },
+      { $project: { totalPrice: { $multiply: ["$orderDetails.itemPrice", "$orderDetails.itemQuantity"] } } },
+      { $group: { _id: null, totalPrice: { $sum: "$totalPrice" } } },
+      { $project: { totalPrice: 1, _id: 0 } },
+    ];
+
+    const results = await orderDB.aggregate(pipeline);
+    reply.send(results[0] || { totalPrice: 0 });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Failed to compute total sale range" });
+  }
+});
+
+// Total customers (orders count) between two dates
+// GET /total-customers-range?start=YYYY-MM-DD&end=YYYY-MM-DD
+app.get("/total-customers-range", async (request: any, reply: any) => {
+  try {
+    const { start, end } = request.query as { start?: string; end?: string };
+    if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+    const startBounds = formateDate(new Date(start));
+    const endBounds = formateDate(new Date(end));
+
+    const totalCount = await orderDB.countDocuments({
+      createdAt: { $gt: startBounds.startDate, $lt: endBounds.endDate },
+    });
+    reply.send({ totalCount });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Failed to compute customers range" });
+  }
+});
+
+// Total items sold between two dates
+// GET /total-items-sold-range?start=YYYY-MM-DD&end=YYYY-MM-DD
+app.get("/total-items-sold-range", async (request: any, reply: any) => {
+  try {
+    const { start, end } = request.query as { start?: string; end?: string };
+    if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+    const startBounds = formateDate(new Date(start));
+    const endBounds = formateDate(new Date(end));
+
+    const pipeline: any[] = [
+      { $match: { createdAt: { $gt: startBounds.startDate, $lt: endBounds.endDate } } },
+      { $group: { _id: null, totalCount: { $sum: { $size: "$orderDetails" } } } },
+      { $project: { totalCount: 1, _id: 0 } },
+    ];
+    const results = await orderDB.aggregate(pipeline);
+    reply.send(results[0] || { totalCount: 0 });
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Failed to compute items sold range" });
+  }
 });
 
 app.get("/date/:id/:page", async (request: any, reply: any) => {
@@ -181,6 +281,362 @@ app.get("/total-items-sold/:id", async (request: any, reply: any) => {
   }
 });
 
+// Sales by Product (local)
+app.get("/sales-by-product", async (request: any, reply: any) => {
+  try {
+    const { date, category } = request.query as { date?: string; category?: string };
+    const pipeline: any[] = [];
+    if (date && date !== "all") {
+      const targetDate = new Date(date);
+      const { startDate, endDate } = formateDate(targetDate);
+      pipeline.push({ $match: { createdAt: { $gt: startDate, $lt: endDate } } });
+    }
+    pipeline.push({ $unwind: "$orderDetails" });
+    if (category) pipeline.push({ $match: { "orderDetails.itemCategory": category } });
+    pipeline.push({
+      $group: {
+        _id: "$orderDetails.itemName",
+        category: { $first: "$orderDetails.itemCategory" },
+        totalQuantity: { $sum: "$orderDetails.itemQuantity" },
+        totalSales: { $sum: { $multiply: ["$orderDetails.itemPrice", "$orderDetails.itemQuantity"] } },
+        lastSoldAt: { $max: "$createdAt" },
+      },
+    });
+    // Sort by units sold, high to low
+    pipeline.push({ $sort: { totalQuantity: -1 } });
+    const results = await orderDB.aggregate(pipeline);
+    reply.send(results);
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Failed to compute sales by product" });
+  }
+});
+
+// Sales by Product between two dates (local)
+app.get("/sales-by-product-range", async (request: any, reply: any) => {
+  try {
+    const { start, end, category } = request.query as { start?: string; end?: string; category?: string };
+    if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+    const startBounds = formateDate(new Date(start));
+    const endBounds = formateDate(new Date(end));
+
+    const pipeline: any[] = [
+      { $match: { createdAt: { $gt: startBounds.startDate, $lt: endBounds.endDate } } },
+      { $unwind: "$orderDetails" },
+    ];
+    if (category) pipeline.push({ $match: { "orderDetails.itemCategory": category } });
+    pipeline.push({
+      $group: {
+        _id: "$orderDetails.itemName",
+        category: { $first: "$orderDetails.itemCategory" },
+        totalQuantity: { $sum: "$orderDetails.itemQuantity" },
+        totalSales: { $sum: { $multiply: ["$orderDetails.itemPrice", "$orderDetails.itemQuantity"] } },
+        lastSoldAt: { $max: "$createdAt" },
+      },
+    });
+    // Sort by units sold, high to low
+    pipeline.push({ $sort: { totalQuantity: -1 } });
+    const results = await orderDB.aggregate(pipeline);
+    reply.send(results);
+  } catch (err) {
+    console.error(err);
+    reply.code(500).send({ error: "Failed to compute sales by product range" });
+  }
+});
+
+// ===================== ATLAS-PREFIXED ROUTES =====================
+// Only register if Atlas connection is available
+if (AtlasOrder && AtlasUser) {
+  app.get("/atlas/get-data", async (request: any, reply: any) => {
+    try {
+      const allOrders = await AtlasOrder.find({}).sort({ createdAt: -1 });
+      reply.send(allOrders);
+    } catch (err) {
+      console.log(err);
+    }
+  });
+
+  app.get("/atlas/most-selling-unit/:customDate", async (request: any, reply: any) => {
+    try {
+      const { customDate } = request.params;
+      const targetDate = new Date(customDate);
+      const formatedDate = formateDate(targetDate);
+      const customAggregate: any = [
+        { $unwind: "$orderDetails" },
+        { $group: { _id: "$orderDetails.itemName", itemCount: { $sum: "$orderDetails.itemQuantity" } } },
+        { $sort: { itemCount: -1 } },
+        { $limit: 1 },
+      ];
+      if (customDate !== "all") {
+        customAggregate.unshift({ $match: { createdAt: { $gt: formatedDate.startDate, $lt: formatedDate.endDate } } });
+      }
+      const mostSellingUnit = await AtlasOrder.aggregate(customAggregate);
+      reply.send(mostSellingUnit[0]);
+    } catch (err) {}
+  });
+
+  const atlasLatestRecord = async () => {
+    return await AtlasOrder.find({}).sort({ orderNumber: -1 }).limit(1).select("orderNumber");
+  };
+
+  app.get("/atlas/latest-order", async (request: any, reply: any) => {
+    return await atlasLatestRecord();
+  });
+
+  app.get("/atlas/total-sale-by-date/:id", async (request: any, reply: any) => {
+    const { id } = request.params;
+    const targetDate = new Date(id);
+    const formatedDate = formateDate(targetDate);
+    const customAggregate: any = [
+      { $unwind: "$orderDetails" },
+      { $project: { totalPrice: { $multiply: ["$orderDetails.itemPrice", "$orderDetails.itemQuantity"] } } },
+      { $group: { _id: null, totalPrice: { $sum: "$totalPrice" } } },
+      { $project: { totalPrice: 1, _id: 0 } },
+    ];
+    if (id !== "all") {
+      customAggregate.unshift({ $match: { createdAt: { $gt: formatedDate.startDate, $lt: formatedDate.endDate } } });
+    }
+    const results = await AtlasOrder.aggregate(customAggregate);
+    reply.send(results[0]);
+  });
+
+  // Total sale between two dates (inclusive of days) - Atlas
+  // GET /atlas/total-sale-range?start=YYYY-MM-DD&end=YYYY-MM-DD
+  app.get("/atlas/total-sale-range", async (request: any, reply: any) => {
+    try {
+      const { start, end } = request.query as { start?: string; end?: string };
+      if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+      const startBounds = formateDate(new Date(start));
+      const endBounds = formateDate(new Date(end));
+
+      const pipeline: any[] = [
+        {
+          $match: {
+            createdAt: {
+              $gt: startBounds.startDate,
+              $lt: endBounds.endDate,
+            },
+          },
+        },
+        { $unwind: "$orderDetails" },
+        { $project: { totalPrice: { $multiply: ["$orderDetails.itemPrice", "$orderDetails.itemQuantity"] } } },
+        { $group: { _id: null, totalPrice: { $sum: "$totalPrice" } } },
+        { $project: { totalPrice: 1, _id: 0 } },
+      ];
+
+      const results = await AtlasOrder.aggregate(pipeline);
+      reply.send(results[0] || { totalPrice: 0 });
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to compute total sale range (atlas)" });
+    }
+  });
+
+  // Total customers (orders count) between two dates - Atlas
+  app.get("/atlas/total-customers-range", async (request: any, reply: any) => {
+    try {
+      const { start, end } = request.query as { start?: string; end?: string };
+      if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+      const startBounds = formateDate(new Date(start));
+      const endBounds = formateDate(new Date(end));
+
+      const totalCount = await AtlasOrder.countDocuments({
+        createdAt: { $gt: startBounds.startDate, $lt: endBounds.endDate },
+      });
+      reply.send({ totalCount });
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to compute customers range (atlas)" });
+    }
+  });
+
+  // Total items sold between two dates - Atlas
+  app.get("/atlas/total-items-sold-range", async (request: any, reply: any) => {
+    try {
+      const { start, end } = request.query as { start?: string; end?: string };
+      if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+      const startBounds = formateDate(new Date(start));
+      const endBounds = formateDate(new Date(end));
+
+      const pipeline: any[] = [
+        { $match: { createdAt: { $gt: startBounds.startDate, $lt: endBounds.endDate } } },
+        { $group: { _id: null, totalCount: { $sum: { $size: "$orderDetails" } } } },
+        { $project: { totalCount: 1, _id: 0 } },
+      ];
+      const results = await AtlasOrder.aggregate(pipeline);
+      reply.send(results[0] || { totalCount: 0 });
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to compute items sold range (atlas)" });
+    }
+  });
+
+  app.get("/atlas/date/:id/:page", async (request: any, reply: any) => {
+    try {
+      if (request.params.id === "all") {
+        const totalCount = await AtlasOrder.countDocuments({});
+        const order = await AtlasOrder.find({}).sort({ createdAt: -1 }).limit(10).skip((request.params.page - 1) * 10);
+        return reply.send({ order, totalCount });
+      }
+      const targetDate = new Date(request.params.id);
+      const formatedDate = formateDate(targetDate);
+      const totalCount = await AtlasOrder.countDocuments({
+        createdAt: { $gt: formatedDate.startDate, $lt: formatedDate.endDate },
+      });
+      const order = await AtlasOrder.find({
+        createdAt: { $gt: formatedDate.startDate, $lt: formatedDate.endDate },
+      })
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .skip((request.params.page - 1) * 10);
+      reply.send({ order, totalCount });
+    } catch (err) {
+      console.log(err);
+    }
+  });
+
+  app.get("/atlas/total-items-sold/:id", async (request: any, reply: any) => {
+    try {
+      const targetDate = new Date(request.params.id);
+      const formatedDate = formateDate(targetDate);
+      const customAggregate: any = [
+        { $group: { _id: null, totalCount: { $sum: { $size: "$orderDetails" } } } },
+        { $project: { totalCount: 1, _id: 0 } },
+      ];
+      if (request.params.id !== "all") {
+        customAggregate.unshift({ $match: { createdAt: { $gt: formatedDate.startDate, $lt: formatedDate.endDate } } });
+      }
+      const finalData = await AtlasOrder.aggregate(customAggregate);
+      reply.send(finalData[0]);
+    } catch (err) {
+      console.log(err);
+    }
+  });
+
+  app.get("/atlas/sales-by-product", async (request: any, reply: any) => {
+    try {
+      const { date, category } = request.query as { date?: string; category?: string };
+      const pipeline: any[] = [];
+      if (date && date !== "all") {
+        const targetDate = new Date(date);
+        const { startDate, endDate } = formateDate(targetDate);
+        pipeline.push({ $match: { createdAt: { $gt: startDate, $lt: endDate } } });
+      }
+      pipeline.push({ $unwind: "$orderDetails" });
+      if (category) pipeline.push({ $match: { "orderDetails.itemCategory": category } });
+      pipeline.push({
+        $group: {
+          _id: "$orderDetails.itemName",
+          category: { $first: "$orderDetails.itemCategory" },
+          totalQuantity: { $sum: "$orderDetails.itemQuantity" },
+          totalSales: { $sum: { $multiply: ["$orderDetails.itemPrice", "$orderDetails.itemQuantity"] } },
+          lastSoldAt: { $max: "$createdAt" },
+        },
+      });
+      // Sort by units sold, high to low
+      pipeline.push({ $sort: { totalQuantity: -1 } });
+      const results = await AtlasOrder.aggregate(pipeline);
+      reply.send(results);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to compute sales by product (atlas)" });
+    }
+  });
+
+  app.post("/atlas/auth/register", async (request: any, reply: any) => {
+    try {
+      const exists = await AtlasUser.findOne({ email: request.body.email });
+      if (exists) return reply.send({ msg: "Email already registered" });
+      const newUser = await AtlasUser.create(request.body);
+      reply.send(newUser);
+    } catch (err) {
+      console.log(err);
+    }
+  });
+
+  app.post("/atlas/auth/login", async (request: any, reply: any) => {
+    try {
+      const emailFound = await AtlasUser.findOne({ email: request.body.email });
+      if (!emailFound) return reply.send({ msg: "Email not found" });
+      if (request.body.password === emailFound.password) {
+        reply.send({ id: emailFound._id, name: emailFound.name });
+      }
+    } catch (err) {
+      console.log(err);
+    }
+  });
+
+  app.post("/atlas/add-order", async (request: any, reply: any) => {
+    try {
+      const { serverName, tableNo, order } = request.body;
+      const onumber = await atlasLatestRecord();
+      const orderNumber = onumber.length ? onumber[0]?.orderNumber + 1 : 1;
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const daily = await AtlasDailyCounter.findOneAndUpdate(
+        { date: todayKey },
+        { $inc: { seq: 1 }, $setOnInsert: { date: todayKey } },
+        { new: true, upsert: true }
+      );
+      const newOrder = new AtlasOrder();
+      newOrder.serverName = serverName;
+      newOrder.tableNo = tableNo;
+      newOrder.orderNumber = orderNumber;
+      newOrder.dailyOrderNumber = daily?.seq || 1;
+      newOrder.dailyOrderDate = todayKey;
+      let finalOrder: any = [];
+      for (let i = 0; i < order.length; i++) {
+        let eachOrder = order[i].itemData;
+        let orderObj = {
+          itemName: eachOrder.label,
+          itemValue: eachOrder.value,
+          itemCategory: eachOrder.category,
+          itemPrice: eachOrder.price,
+          itemQuantity: order[i].itemQuantity,
+          itemSize: order[i].size,
+        };
+        finalOrder.push(orderObj);
+      }
+      newOrder.orderDetails = finalOrder;
+      const orderCreated = await newOrder.save();
+      reply.send(orderCreated);
+    } catch (err) {
+      console.log(err);
+    }
+  });
+
+  // Sales by Product between two dates - Atlas
+  app.get("/atlas/sales-by-product-range", async (request: any, reply: any) => {
+    try {
+      const { start, end, category } = request.query as { start?: string; end?: string; category?: string };
+      if (!start || !end) return reply.code(400).send({ error: "start and end are required" });
+      const startBounds = formateDate(new Date(start));
+      const endBounds = formateDate(new Date(end));
+
+      const pipeline: any[] = [
+        { $match: { createdAt: { $gt: startBounds.startDate, $lt: endBounds.endDate } } },
+        { $unwind: "$orderDetails" },
+      ];
+      if (category) pipeline.push({ $match: { "orderDetails.itemCategory": category } });
+      pipeline.push({
+        $group: {
+          _id: "$orderDetails.itemName",
+          category: { $first: "$orderDetails.itemCategory" },
+          totalQuantity: { $sum: "$orderDetails.itemQuantity" },
+          totalSales: { $sum: { $multiply: ["$orderDetails.itemPrice", "$orderDetails.itemQuantity"] } },
+          lastSoldAt: { $max: "$createdAt" },
+        },
+      });
+      // Sort by units sold, high to low
+      pipeline.push({ $sort: { totalQuantity: -1 } });
+      const results = await AtlasOrder.aggregate(pipeline);
+      reply.send(results);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to compute sales by product range (atlas)" });
+    }
+  });
+}
+
 app.post("/auth/register", async (request: any, reply: any) => {
   try {
     const exists = await users.findOne({ email: request.body.email });
@@ -212,12 +668,18 @@ app.post("/add-order", async (request: any, reply: any) => {
     const { serverName, tableNo, order } = request.body;
     const onumber = await latestRecord();
     const orderNumber = onumber.length ? onumber[0]?.orderNumber + 1 : 1;
-    console.log(onumber);
-    console.log(orderNumber, "zzzzz");
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const daily = await DailyCounter.findOneAndUpdate(
+      { date: todayKey },
+      { $inc: { seq: 1 }, $setOnInsert: { date: todayKey } },
+      { new: true, upsert: true }
+    );
     const newOrder = new orderDB();
     newOrder.serverName = serverName;
     newOrder.tableNo = tableNo;
     newOrder.orderNumber = orderNumber;
+    newOrder.dailyOrderNumber = daily?.seq || 1;
+    newOrder.dailyOrderDate = todayKey;
     let finalOrder: any = [];
     for (let i = 0; i < order.length; i++) {
       let eachOrder = order[i].itemData;

@@ -23,6 +23,7 @@ function Crud() {
   const [userData, setUserData] = useState<any>(userFields);
   const [submit, setSubmit] = useState(false);
   const [orderNumber, setOrderNumber] = useState(0);
+  const [dailyOrderNumber, setDailyOrderNumber] = useState(0);
   const [text, setText] = useState("");
   const [myOrder, setMyOrder] = useState<any>([]);
   const [currentItem, setCurrentItem] = useState<any>("");
@@ -34,6 +35,7 @@ function Crud() {
     setSubmit(true);
     setUserData(userFields);
     await handlePrint();
+    setDailyOrderNumber(dailyOrderNumber);
     lorder();
   };
 
@@ -44,6 +46,7 @@ function Crud() {
   const lorder = async () => {
     let { data } = await axios.get("http://localhost:5001/latest-order");
     setOrderNumber(data[0].orderNumber);
+    setDailyOrderNumber(data[0].dailyOrderNumber);
     setMyOrder([]);
     setUserData(userFields);
   };
@@ -347,6 +350,7 @@ function Crud() {
             userData={userData}
             orderNumber={orderNumber}
             myOrder={myOrder}
+            dailyOrderNumber={dailyOrderNumber}
           />
         </form>
       </div>

@@ -1,6 +1,6 @@
 import BillDetails from "./BillDetails";
 
-const Bill = ({ grandTotal, getPrice, userData, orderNumber, myOrder }: any) => {
+const Bill = ({dailyOrderNumber, grandTotal, getPrice, userData, orderNumber, myOrder }: any) => {
   return (
       <BillDetails
         orderNumber={orderNumber}
@@ -9,6 +9,7 @@ const Bill = ({ grandTotal, getPrice, userData, orderNumber, myOrder }: any) => 
         getPrice={getPrice}
         grandTotal={grandTotal}
         myOrder={myOrder}
+        dailyOrderNumber={dailyOrderNumber}
       />
   );
 };

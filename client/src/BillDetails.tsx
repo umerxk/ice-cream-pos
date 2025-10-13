@@ -3,13 +3,12 @@ const ReceiptPrinter = ({
   grandTotal,
   tableNo,
   server,
-  orderNumber,
   myOrder,
+  dailyOrderNumber,
 }: any) => {
   return (
     <div className="receipt app" id="bill_" style={{ display: "none" }}>
       <img src={"logo.png"} style={{ height: 100, width: 100, marginTop: 0 }} />
-      {/* <h1>The Boys</h1> */}
       <div
         style={{
           display: "flex",
@@ -18,7 +17,7 @@ const ReceiptPrinter = ({
           marginTop: -17,
         }}
       >
-        <div className="hds">Order Number {orderNumber + 1}</div>
+        <div className="hds">Order # {dailyOrderNumber}</div>
         <div className="hds">Table Number {tableNo}</div>
         <div className="hds">Server Name {server}</div>
       </div>
@@ -59,6 +58,7 @@ const BillDetails = ({
   tableNo,
   orderNumber,
   myOrder,
+  dailyOrderNumber,
 }: any) => {
   return (
     <ReceiptPrinter
@@ -67,6 +67,7 @@ const BillDetails = ({
       server={server}
       tableNo={tableNo}
       myOrder={myOrder}
+      dailyOrderNumber={dailyOrderNumber}
     />
   );
 };
