@@ -11,7 +11,7 @@ app.register(cors);
 
 try {
   console.log(process.env.MONGODB_URI);
-  const localMongoUri = "mongodb://localhost/devDB";
+  const localMongoUri = "mongodb://127.0.0.1:27017/devDB";
   mongoosed.connect(localMongoUri);
 } catch (e) {
   console.error(e);
