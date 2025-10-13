@@ -10,11 +10,15 @@ require("dotenv").config();
 app.register(cors);
 
 try {
-  console.log(process.env.MONGODB_URI);
-  const localMongoUri = "mongodb://127.0.0.1:27017/devDB";
-  mongoosed.connect(localMongoUri);
-} catch (e) {
-  console.error(e);
+  if (process.env.RENDER) {
+    console.log("🌍 Running on Render — skipping local MongoDB");
+  } else {
+    const localMongoUri = "mongodb://127.0.0.1:27017/devDB";
+    mongoosed.connect(localMongoUri);
+    console.log("✅ Connected to Local MongoDB");
+  }
+} catch (e: any) {
+  console.error("❌ Local DB connection error:", e.message);
 }
 
 // Secondary connection to MongoDB Atlas for prefixed `/atlas` routes
