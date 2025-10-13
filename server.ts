@@ -707,9 +707,15 @@ app.post("/add-order", async (request: any, reply: any) => {
 
 const start = async () => {
   try {
-    await app.listen({ port: 5001 });
+    const PORT = process.env.PORT || 5003;
+    const HOST = process.env.RENDER ? "0.0.0.0" : "localhost";
+
+    await app.listen({ port: PORT, host: HOST });
+    console.log(`🚀 Server running on http://${HOST}:${PORT}`);
   } catch (err) {
-    app.log.error("err is:", err);
+    console.error("❌ Server failed to start:", err);
+    process.exit(1);
   }
 };
+
 start();
