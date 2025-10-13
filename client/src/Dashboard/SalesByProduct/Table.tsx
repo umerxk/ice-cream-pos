@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Table } from "antd";
 import axios from "axios";
 
-const API_URL = "http://localhost:5001";
+const API_URL = "http://localhost:5003";
 
 export default function SalesByProductTable({ filters }: any) {
   const [loading, setLoading] = useState(false);

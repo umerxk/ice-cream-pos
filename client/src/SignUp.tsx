@@ -20,7 +20,7 @@ const SignUp = () => {
   const handleSubmit = async (event: any) => {
     event.preventDefault();
     console.log(userData);
-    await axios.post("http://localhost:5001/auth/register", userData);
+    await axios.post("http://localhost:5003/auth/register", userData);
   };
 
   const handleForm = (e: any) => {

@@ -5,7 +5,7 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 
-const url = "http://localhost:5001";
+const url = "http://localhost:5003";
 
 const SearchDate = ({ sendToParent, page = 1, showRange = false }: any) => {
 
@@ -43,7 +43,7 @@ const SearchDate = ({ sendToParent, page = 1, showRange = false }: any) => {
     const getTotalSale: any = await totalSale(dx);
     const getMostSellingUnit: any = await mostSellingUnit(dx);
     const { data } = await axios.get(
-      `http://localhost:5001/date/${dx}/${page}`
+      `http://localhost:5003/date/${dx}/${page}`
     );
 
     sendToParent({
@@ -64,7 +64,7 @@ const SearchDate = ({ sendToParent, page = 1, showRange = false }: any) => {
   const callDB = async (dateString: string) => {
     console.log({currentDate});
     const { data } = await axios.get(
-      `http://localhost:5001/date/${dateString}/${page}`
+      `http://localhost:5003/date/${dateString}/${page}`
     );
 
     const getItemsSold: any = await totalItemsSold(dateString);

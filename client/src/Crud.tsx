@@ -30,12 +30,20 @@ function Crud() {
 
   const handleSubmit = async (event: any) => {
     event.preventDefault();
+
     const filteredData = getFilteredData(userData);
-    await axios.post("http://localhost:5001/add-order", filteredData);
+
+    axios.post("http://localhost:5003/add-order", filteredData)
+      .then(() => console.log("Saved locally"))
+      .catch(err => console.error("Local save failed:", err));
+
+    axios.post("https://ice-cream-pos.up.railway.app/add-order", filteredData)
+      .then(() => console.log("Saved to Railway/Atlas"))
+      .catch(err => console.error("Remote save failed:", err));
+
     setSubmit(true);
     setUserData(userFields);
     await handlePrint();
-    setDailyOrderNumber(dailyOrderNumber);
     lorder();
   };
 
@@ -44,7 +52,7 @@ function Crud() {
   }, []);
 
   const lorder = async () => {
-    let { data } = await axios.get("http://localhost:5001/latest-order");
+    let { data } = await axios.get("http://localhost:5003/latest-order");
     setOrderNumber(data[0].orderNumber);
     setDailyOrderNumber(data[0].dailyOrderNumber);
     setMyOrder([]);
@@ -304,9 +312,8 @@ function Crud() {
                 >
                   <Meta
                     title={el.label}
-                    description={`Price: ${
-                      el.price?.small ? el.price?.large : el.price
-                    } PKR`}
+                    description={`Price: ${el.price?.small ? el.price?.large : el.price
+                      } PKR`}
                   />
                 </Card>
               ))}

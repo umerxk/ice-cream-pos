@@ -5,15 +5,15 @@ import axios from "axios";
 const SelectDate = ({ sendToParent }: any) => {
   const onChange: DatePickerProps["onChange"] = async (date, dateString) => {
     const { data } = await axios.get(
-      `http://localhost:5001/date/${dateString}`
+      `http://localhost:5003/date/${dateString}`
     );
 
     const totalSale = await axios.get(
-      `http://localhost:5001/total-sale-by-date/${dateString}`
+      `http://localhost:5003/total-sale-by-date/${dateString}`
     );
 
     const totalItemsSold = await axios.get(
-      `http://localhost:5001/total-items-sold/${dateString}`
+      `http://localhost:5003/total-items-sold/${dateString}`
     );
 
     console.log(date);

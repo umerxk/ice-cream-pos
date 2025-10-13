@@ -17,7 +17,7 @@ const Login = () => {
     event.preventDefault();
     console.log(userData);
     const { data } = await axios.post(
-      "http://localhost:5001/auth/login",
+      "http://localhost:5003/auth/login",
       userData
     );
     setCurrentUser(data);

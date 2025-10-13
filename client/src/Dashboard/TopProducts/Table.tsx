@@ -11,14 +11,14 @@ export default function TopProductsTable({ date, range, category }: any) {
       try {
         setLoading(true);
         if (range?.start && range?.end) {
-          const { data } = await axios.get("http://localhost:5001/sales-by-product-range", {
+          const { data } = await axios.get("http://localhost:5003/sales-by-product-range", {
             params: { start: range.start, end: range.end, category },
           });
           setRows(data || []);
           return;
         }
         if (date) {
-          const { data } = await axios.get("http://localhost:5001/sales-by-product", {
+          const { data } = await axios.get("http://localhost:5003/sales-by-product", {
             params: { date, category },
           });
           setRows(data || []);

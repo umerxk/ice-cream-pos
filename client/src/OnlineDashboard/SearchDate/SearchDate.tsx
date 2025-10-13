@@ -5,7 +5,7 @@ import axios from "axios";
 import { useEffect, useState } from "react";
 import dayjs from "dayjs";
 
-const url = "http://localhost:5001/atlas";
+const url = "https://ice-cream-pos.onrender.com/atlas";
 
 const SearchDate = ({ sendToParent, page = 1, showRange = false }: any) => {
 
@@ -42,9 +42,7 @@ const SearchDate = ({ sendToParent, page = 1, showRange = false }: any) => {
     const getItemsSold: any = await totalItemsSold(dx);
     const getTotalSale: any = await totalSale(dx);
     const getMostSellingUnit: any = await mostSellingUnit(dx);
-    const { data } = await axios.get(
-      `http://localhost:5001/atlas/date/${dx}/${page}`
-    );
+    const { data } = await axios.get(`${url}/date/${dx}/${page}`);
 
     sendToParent({
       data,
@@ -63,9 +61,7 @@ const SearchDate = ({ sendToParent, page = 1, showRange = false }: any) => {
 
   const callDB = async (dateString: string) => {
     console.log({currentDate});
-    const { data } = await axios.get(
-      `http://localhost:5001/atlas/date/${dateString}/${page}`
-    );
+    const { data } = await axios.get(`${url}/date/${dateString}/${page}`);
 
     const getItemsSold: any = await totalItemsSold(dateString);
     const getTotalSale: any = await totalSale(dateString);

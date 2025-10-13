@@ -7,7 +7,8 @@ const orderDB = require("./Database/OrderSchema");
 const DailyCounter = require("./Database/DailyCounter");
 const mongoosed = require("mongoose");
 require("dotenv").config();
-app.register(cors);
+app.register(cors, { origin: "*" });
+
 
 try {
   if (process.env.RENDER) {
