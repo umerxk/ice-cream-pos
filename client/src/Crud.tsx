@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { wholeMenu, wholeMenuCategories } from "./Menu";
+import { categories, wholeMenu, wholeMenuCategories } from "./Menu";
 import { Button } from "@mui/material";
 import { servers, tableNo } from "./servers";
 import { MinusCircleOutlined, PlusCircleOutlined } from "@ant-design/icons";
@@ -10,10 +10,10 @@ import OrderBy from "./crud/OrderBy";
 import axios from "axios";
 import Category from "./Category";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import { useNavigate } from "react-router-dom";
 
 const { Meta } = Card;
 const { Search } = Input;
-
 function Crud() {
   const userFields = {
     serverName: servers[0],
@@ -27,10 +27,11 @@ function Crud() {
   const [text, setText] = useState("");
   const [myOrder, setMyOrder] = useState<any>([]);
   const [currentItem, setCurrentItem] = useState<any>("");
+  const navigate = useNavigate();
 
   const handleSubmit = async (event: any) => {
     event.preventDefault();
-
+    console.log("hello")
     const filteredData = getFilteredData(userData);
 
     axios.post("http://localhost:5003/add-order", filteredData)
@@ -45,6 +46,7 @@ function Crud() {
     setUserData(userFields);
     await handlePrint();
     lorder();
+    window.location.href = '/'
   };
 
   useEffect(() => {
@@ -158,6 +160,8 @@ function Crud() {
     }
   };
 
+  console.log("wholeMenuCategories", wholeMenuCategories);
+
   const filtered: any = () => {
     if (!text) return wholeMenuCategories[currentItem];
     return wholeMenuCategories[currentItem]?.filter((el: any) =>
@@ -187,31 +191,16 @@ function Crud() {
     if (value === "beverages") {
       return "coffee.svg";
     }
+    if (value === "fries") {
+      return "https://i.etsystatic.com/40841593/r/il/157e5a/4687156264/il_fullxfull.4687156264_4e7i.jpg";
+    }
+    if (value === "sodas") {
+      return "https://tse3.mm.bing.net/th/id/OIP.nUrGHh0Am1s_ZhquwfWv0QHaF7?rs=1&pid=ImgDetMain&o=7&rm=3";
+    }
+
   };
 
-  const categories = [
-    {
-      label: "blizzerd",
-    },
-    {
-      label: "cones",
-    },
-    {
-      label: "cups",
-    },
-    {
-      label: "delights",
-    },
-    {
-      label: "shakes",
-    },
-    {
-      label: "sundaes",
-    },
-    {
-      label: "beverages"
-    }
-  ];
+
 
   const handleItem = (value: any) => {
     const index = categories.findIndex((el) => el.label === value);

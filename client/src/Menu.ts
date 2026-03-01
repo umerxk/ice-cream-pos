@@ -2,7 +2,7 @@ export const delights = [
   {
     label: "Brownie & Ice Cream",
     value: "browine",
-    price: 400,
+    price: 450,
     category: "delights",
   },
   {
@@ -11,381 +11,219 @@ export const delights = [
     price: 300,
     category: "delights",
   },
-  {
-    label: "Only Molten Lava",
-    value: "Molten",
-    price: 350,
-    category: "delights",
-  },
-  {
-    label: "Molten lava with ice cream",
-    value: "moltenLava",
-    price: 500,
-    category: "delights",
-  },
-  {
-    label: "Cookie with ice cream",
-    value: "Cooki",
-    price: 500,
-    category: "delights",
-  },
-  {
-    label: "Only Cookie",
-    value: "Cooki",
-    price: 350,
-    category: "delights",
-  },
-  {
-    label: "Lime Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Lime Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Mint Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Mint Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Green Apple Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Green Apple Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Orange Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Orange Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Apple Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Apple Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "PineApple Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "PineApple Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Blueberry Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Blueberry Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Strawberry Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Strawberry Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Peach Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Peach Soda Small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Aloo Bukhara Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Aloo Bukhara soda small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-  {
-    label: "Anar Soda Large",
-    value: "Soda",
-    price: 200,
-    category: "Soda",
-  },
-  {
-    label: "Anar soda small",
-    value: "Soda",
-    price: 180,
-    category: "Soda",
-  },
-
 ];
 
 export const shakes = [
-  {
-    label: "Extra topping Shake",
-    value: "extraToppingShake",
-    price: 100,
-    category: "shakes",
-  },
+
+
   {
     label: "Vanilla Mini Shake",
     value: "VanillaMiniShake",
-    price: 300,
+    price: 320,
+    category: "shakes",
+  },
+  {
+    label: "Vanilla Large Shake",
+    value: "VanillalargeShake",
+    price: 480,
     category: "shakes",
   },
   {
     label: "Oreo Mini Shake",
     value: "oreoMiniShake",
-    price: 320,
+    price: 350,
     category: "shakes",
   },
   {
+    label: "Oreo Large Shake",
+    value: "oreoMiniShake",
+    price: 500,
+    category: "shakes",
+  },
+
+  {
     label: "Choclate Mini Shake",
     value: "choclateMiniShake",
-    price: 320,
+    price: 350,
+    category: "shakes",
+  },
+  {
+    label: "Choclate Large Shake",
+    value: "choclateMiniShake",
+    price: 500,
     category: "shakes",
   },
   {
     label: "Caramel Mini Shake",
     value: "caramelMiniShake",
-    price: 320,
+    price: 350,
+    category: "shakes",
+  },
+  {
+    label: "Caramel Large Shake",
+    value: "caramelMiniShake",
+    price: 500,
     category: "shakes",
   },
   {
     label: "Strewberry Mini Shake",
     value: "strewberryMiniShake",
-    price: 320,
+    price: 350,
+    category: "shakes",
+  },
+  {
+    label: "Strewberry Large Shake",
+    value: "strewberryMiniShake",
+    price: 500,
     category: "shakes",
   },
   {
     label: "Blueberry Mini Shake",
     value: "blueberryMiniShake",
-    price: 320,
+    price: 350,
     category: "shakes",
   },
   {
-    label: "Mini oreo Mini Shake",
-    value: "oreoMiniShake",
-    price: 320,
+    label: "Blueberry Large Shake",
+    value: "blueberryMiniShake",
+    price: 500,
     category: "shakes",
   },
   {
     label: "Choco lava Mini Shake",
     value: "chocoMiniShake",
-    price: 400,
+    price: 450,
     category: "shakes",
   },
   {
-    label: "CH/CR Cold cofee Mini Shake",
+    label: "Choco lava Large Shake",
+    value: "chocoMiniShake",
+    price: 600,
+    category: "shakes",
+  },
+
+  {
+    label: "Chocolate Cold cofee Mini Shake",
     value: "ch/crMiniShake",
-    price: 400,
-    category: "shakes",
-  },
-    {
-      label: "Lotus Cheez cake Mini Shake",
-      value: "lotusMiniShake",
-      price: 450,
-      category: "shakes",
-    },
-    {
-      label: "Nutella Mini Shake",
-      value: "nutellaMiniShake",
-      price: 450,
-      category: "shakes",
-    },
-  {
-    label: "Mint Oreo Mini Shake",
-    value: "MintoreoMiniShake",
-    price: 350,
+    price: 450,
     category: "shakes",
   },
   {
-    label: "Lotus cheesecake shake",
-    value: "lotusCheesecakeShake",
+    label: "Chocolate Cold cofee Large Shake",
+    value: "ch/crMiniShake",
     price: 600,
     category: "shakes",
   },
   {
-    label: "Peanut butter shake",
+    label: "Caramel Cold cofee Mini Shake",
+    value: "ch/crMiniShake",
+    price: 450,
+    category: "shakes",
+  },
+  {
+    label: "Caeamel Cold cofee Large Shake",
+    value: "ch/crMiniShake",
+    price: 600,
+    category: "shakes",
+  },
+  {
+    label: "Lotus Cheez cake Mini Shake",
+    value: "lotusMiniShake",
+    price: 450,
+    category: "shakes",
+  },
+  {
+    label: "Lotus Cheez cake Large Shake",
+    value: "lotusMiniShake",
+    price: 600,
+    category: "shakes",
+  },
+  {
+    label: "Nutella Mini Shake",
+    value: "nutellaMiniShake",
+    price: 450,
+    category: "shakes",
+  },
+  {
+    label: "Nutella Large Shake",
+    value: "nutellaMiniShake",
+    price: 600,
+    category: "shakes",
+  },
+  {
+    label: "Peanut butter Mini shake",
     value: "peanutButterShake",
-    price: 550,
+    price: 450,
     category: "shakes",
   },
   {
-    label: "Mint oreo shake",
-    value: "mintOreoShake",
-    price: 500,
+    label: "Peanut butter Large shake",
+    value: "peanutButterShake",
+    price: 600,
     category: "shakes",
   },
   {
-    label: "Oreo shake",
-    value: "oreoShake",
-    price: 480,
-    category: "shakes",
-
-  },
-  {
-    label: "Chocolate Shake",
-    value: "chocolateShake",
-    price: 480,
-    category: "shakes",
-
-  },
-  {
-    label: "Vanilla Shake",
-    value: "vanillaShake",
+    label: "Hazelnut Mini shake",
+    value: "hazelnutShake",
     price: 450,
     category: "shakes",
 
   },
   {
-    label: "Nutella shake",
-    value: "nutellaShake",
-    price: 600,
-    category: "shakes",
-
-  },
-  {
-    label: "Hazelnut shake",
+    label: "Hazelnut Large shake",
     value: "hazelnutShake",
     price: 600,
     category: "shakes",
 
   },
   {
-    label: "Blueberry cheesecake shake",
+    label: "Blueberry cheesecake Mini shake",
     value: "blueberryCheesecakeShake",
-    price: 550,
+    price: 450,
     category: "shakes",
 
   },
   {
-    label: "Blueberry shake",
-    value: "blueberryShake",
-    price: 480,
+    label: "Blueberry cheesecake Large shake",
+    value: "blueberryCheesecakeShake",
+    price: 600,
     category: "shakes",
 
   },
   {
-    label: "Strawberry shake",
-    value: "strawberryShake",
-    price: 480,
-    category: "shakes",
-
-  },
-  {
-    label: "Caramel cheesecake shake",
+    label: "Caramel cheesecake Mini shake",
     value: "caramelCheesecakeShake",
-    price: 550,
+    price: 450,
     category: "shakes",
 
   },
   {
-    label: "Caramel shake ",
-    value: "caramelShake ",
-    price: 480,
+    label: "Caramel cheesecake Large shake",
+    value: "caramelCheesecakeShake",
+    price: 600,
     category: "shakes",
 
   },
   {
-    label: "Mango cheesecake shake",
-    value: "mangoCheesecakeShake",
-    price: 550,
-    category: "shakes",
-
-  },
-  {
-    label: "Mango shake",
-    value: "mangoShake",
-    price: 480,
-    category: "shakes",
-
-  },
-  {
-    label: "Strawberry cheesecake shake",
+    label: "Strawberry cheesecake Mini shake",
     value: "strawberryCheesecakeShake",
-    price: 550,
+    price: 450,
     category: "shakes",
 
   },
   {
-    label: "Butterscotch shake",
-    value: "Butterscotch Shake",
-    price: 550,
+    label: "Strawberry cheesecake Large shake",
+    value: "strawberryCheesecakeShake",
+    price: 600,
     category: "shakes",
 
   },
   {
-    label: "Choco laVa shake",
-    value: "chocoLaVaShake",
-    price: 550,
+    label: "Extra topping Shake",
+    value: "extraToppingShake",
+    price: 100,
     category: "shakes",
-
   },
-  {
-    label: "Choclate cold cofee shake",
-    value: "choclatecooldcofeeShake",
-    price: 550,
-    category: "shakes",
-
-  },
-  {
-    label: "Caramel cold coffee shake",
-    value: "caramelColdCoffeeShake",
-    price: 550,
-    category: "shakes",
-
-  }
 ];
 
 export const sundaes = [
@@ -398,12 +236,6 @@ export const sundaes = [
   {
     label: "Caramel Sundae",
     value: "caramelSundae",
-    price: 450,
-    category: "sundaes",
-  },
-  {
-    label: "Mango Sundae",
-    value: "mangoSundae",
     price: 450,
     category: "sundaes",
   },
@@ -446,7 +278,7 @@ export const sundaes = [
   {
     label: "lotus Sundae",
     value: "lotusSundae",
-    price: 550,
+    price: 600,
     category: "sundaes",
   },
   {
@@ -459,22 +291,31 @@ export const sundaes = [
 ];
 
 export const cones = [
-  {
-    label: "Extra topping Cone",
-    value: "extraToppingCone",
-    price: 50,
-    category: "cones",
-  },
-  {
-    label: "Only simple waffle",
-    value: "onlySimpleWaffle",
-    price: 20,
-    category: "cones",
-  },
+
+
   {
     label: "Simple Waffle",
     value: "Simplewaffle",
     price: 150,
+    category: "cones",
+  },
+
+  {
+    label: "Chocolate wafle",
+    value: "WaffleConeWithTopingChocolate",
+    price: 200,
+    category: "cones",
+  },
+  {
+    label: "Blueberry wafle",
+    value: "WaffleConeWithTopingBlueberry",
+    price: 200,
+    category: "cones",
+  },
+  {
+    label: "Strawberry wafle",
+    value: "WaffleConeWithTopingStrawberry",
+    price: 200,
     category: "cones",
   },
   {
@@ -496,39 +337,21 @@ export const cones = [
     category: "cones",
   },
   {
-    label: "Chocolate wafle",
-    value: "WaffleConeWithTopingChocolate",
-    price: 200,
-    category: "cones",
-  },
-  {
-    label: "Mango wafle",
-    value: "WaffleConeWithTopingMango",
-    price: 200,
-    category: "cones",
-  },
-  {
-    label: "Blueberry wafle",
-    value: "WaffleConeWithTopingBlueberry",
-    price: 200,
-    category: "cones",
-  },
-  {
-    label: "Strawberry wafle",
-    value: "WaffleConeWithTopingStrawberry",
-    price: 200,
-    category: "cones",
-  },
-  {
-    label: "Water bottle",
-    value: "waterBottle",
-    price:  60,
-    category: "cones",
-  },
-  {
     label: "Lotus waffle",
     value: "lotusWaffleCone",
     price: 250,
+    category: "cones",
+  },
+  {
+    label: "Small Water bottle",
+    value: "waterBottle",
+    price: 60,
+    category: "cones",
+  },
+  {
+    label: "Large Water bottle",
+    value: "lotusWaffleCone",
+    price: 110,
     category: "cones",
   },
   {
@@ -539,15 +362,27 @@ export const cones = [
   },
   {
     label: "Only Cup",
-    value: "Cup",
-    price: 20,
+    value: "Waflecone",
+    price: 30,
     category: "Deliver",
   },
   {
     label: "Only Glass",
-    value: "Glass",
-    price: 20,
+    value: "Waflecone",
+    price: 30,
     category: "Deliver",
+  },
+  {
+    label: "Only simple waffle",
+    value: "onlySimpleWaffle",
+    price: 20,
+    category: "cones",
+  },
+  {
+    label: "Extra topping Cone",
+    value: "extraToppingCone",
+    price: 50,
+    category: "cones",
   },
 ];
 
@@ -573,12 +408,6 @@ export const cups = [
   {
     label: "Strawberry cup",
     value: "simpleCupWithToppingStrawberry",
-    price: 250,
-    category: "cups",
-  },
-  {
-    label: "Mango cup",
-    value: "simpleCupWithToppingMango",
     price: 250,
     category: "cups",
   },
@@ -641,7 +470,7 @@ export const blizzerd = [
     value: "dairyMilkBlizzard",
     price: {
       small: 200,
-      large: 500,
+      large: 550,
     },
     category: "blizzerd",
   },
@@ -650,7 +479,7 @@ export const blizzerd = [
     value: "marsBlizzard",
     price: {
       small: 200,
-      large: 500,
+      large: 550,
     },
     category: "blizzerd",
   },
@@ -659,7 +488,7 @@ export const blizzerd = [
     value: "kitkatBlizzard",
     price: {
       small: 200,
-      large: 500,
+      large: 550,
     },
     category: "blizzerd",
   },
@@ -668,7 +497,7 @@ export const blizzerd = [
     value: "snickersBlizzard",
     price: {
       small: 200,
-      large: 500,
+      large: 550,
     },
     category: "blizzerd",
   },
@@ -677,7 +506,7 @@ export const blizzerd = [
     value: "m&mBlizzard",
     price: {
       small: 200,
-      large: 580,
+      large: 600,
     },
     category: "blizzerd",
   },
@@ -686,7 +515,7 @@ export const blizzerd = [
     value: "bountyBlizzard",
     price: {
       small: 200,
-      large: 500,
+      large: 550,
     },
     category: "blizzerd",
   },
@@ -699,13 +528,13 @@ export const blizzerd = [
     },
     category: "blizzerd",
   },
-  
+
   {
     label: "Toblerone blizzard",
     value: "tobleroneBlizzard",
     price: {
       small: 200,
-      large: 550,
+      large: 600,
     },
     category: "blizzerd",
   },
@@ -714,7 +543,7 @@ export const blizzerd = [
     value: "ferreroBlizzard",
     price: {
       small: 225,
-      large: 600,
+      large: 650,
     },
     category: "blizzerd",
   },
@@ -723,7 +552,7 @@ export const blizzerd = [
     value: "caramelCheesecakeBlizzard",
     price: {
       small: 225,
-      large: 580,
+      large: 600,
     },
     category: "blizzerd",
   },
@@ -732,7 +561,7 @@ export const blizzerd = [
     value: "lotusCheesecakeBlizzard",
     price: {
       small: 225,
-      large: 600,
+      large: 650,
     },
     category: "blizzerd",
   },
@@ -741,7 +570,7 @@ export const blizzerd = [
     value: "oreoBlizzard",
     price: {
       small: 200,
-      large: 500,
+      large: 550,
     },
     category: "blizzerd",
   },
@@ -750,7 +579,7 @@ export const blizzerd = [
     value: "mintOreoBlizzard",
     price: {
       small: 200,
-      large: 550,
+      large: 600,
     },
     category: "blizzerd",
   },
@@ -759,7 +588,7 @@ export const blizzerd = [
     value: "malteserBlizzard",
     price: {
       small: 200,
-      large: 580,
+      large: 600,
     },
     category: "blizzerd",
   },
@@ -768,7 +597,7 @@ export const blizzerd = [
     value: "blueberryCheesecakeBlizzard",
     price: {
       small: 200,
-      large: 580,
+      large: 600,
     },
     category: "blizzerd",
   },
@@ -805,7 +634,7 @@ export const beverages = [
     price: 250,
     category: "beverages",
   },
-  
+
   {
     label: "2X Espresso",
     value: "2xespresso",
@@ -848,7 +677,32 @@ export const beverages = [
     price: 350,
     category: "beverages",
   },
-
+];
+export const fries = [
+  {
+    label: "Plain fries",
+    value: "Fries",
+    price: 300,
+    category: "Fries",
+  },
+  {
+    label: "Waffle Fries",
+    value: "Fries",
+    price: 380,
+    category: "Soda",
+  },
+  {
+    label: "Curly Fries",
+    value: "Fries",
+    price: 380,
+    category: "Fries",
+  },
+  {
+    label: "Potato Wadges",
+    value: "Fries",
+    price: 350,
+    category: "Fries",
+  },
 ];
 
 export const wholeMenu = [
@@ -858,9 +712,39 @@ export const wholeMenu = [
   ...delights,
   ...shakes,
   ...sundaes,
-  ...beverages
+  ...beverages,
+  ...fries,
 ];
 
+export const categories = [
+  {
+    label: "blizzerd",
+  },
+  {
+    label: "cones",
+  },
+  {
+    label: "cups",
+  },
+  {
+    label: "delights",
+  },
+  {
+    label: "shakes",
+  },
+  {
+    label: "sundaes",
+  },
+  {
+    label: "beverages"
+  },
+  {
+    label: "fries"
+  },
+  {
+    label: "sodas"
+  }
+];
 
 export const wholeMenuCategories = [
   blizzerd,
@@ -869,5 +753,6 @@ export const wholeMenuCategories = [
   delights,
   shakes,
   sundaes,
-  beverages
+  beverages,
+  fries,
 ];
