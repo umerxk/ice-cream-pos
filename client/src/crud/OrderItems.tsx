@@ -1,11 +1,9 @@
-import { wholeMenu } from "../Menu";
+import { useMenu } from "../MenuContext";
 import { DeleteOutlined } from "@ant-design/icons";
 import { Button, Form, InputNumber, Statistic, Row } from "antd";
 import { AutoComplete } from "antd";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card } from "antd";
-import OrderBy from "./OrderBy";
-
 const OrderItems = ({
   handleOrderForm,
   userData,
@@ -13,17 +11,19 @@ const OrderItems = ({
   handleAdd,
   handleOrderFormMui,
   deleteItem,
-  handleForm,
-  submit
 }: any) => {
-  const [anotherOptions, setAnotherOptions] =
-    useState<{ value: string }[]>(wholeMenu);
+  const { wholeMenu } = useMenu();
+  const [anotherOptions, setAnotherOptions] = useState<{ value: string; label: string }[]>([]);
+
+  useEffect(() => {
+    setAnotherOptions(wholeMenu.map((o) => ({ value: o.label, label: o.label })));
+  }, [wholeMenu]);
 
   const handleSearch = (values: string) => {
     const filteredOptions = wholeMenu.filter((option) =>
       option.label.toLowerCase().includes(values)
     );
-    setAnotherOptions(filteredOptions);
+    setAnotherOptions(filteredOptions.map((o) => ({ value: o.label, label: o.label })));
   };
 
   const [form] = Form.useForm();

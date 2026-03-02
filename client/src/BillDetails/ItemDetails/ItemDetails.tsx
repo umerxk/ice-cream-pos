@@ -1,6 +1,13 @@
+import { Button, Space } from "antd";
 import Vtable from "../../Shared/Vtabel";
 
-export default function ItemDetails({ myOrder }: any) {
+type ItemDetailsProps = {
+  myOrder: any[];
+  onIncrement: (label: string) => void;
+  onDecrement: (label: string) => void;
+};
+
+export default function ItemDetails({ myOrder, onIncrement, onDecrement }: ItemDetailsProps) {
   const getOrderCols = () => {
     return {
       data: () => {
@@ -28,6 +35,28 @@ export default function ItemDetails({ myOrder }: any) {
           {
             title: "Price",
             dataIndex: "price",
+          },
+          {
+            title: "Actions",
+            key: "actions",
+            width: 140,
+            render: (_: any, row: any) => (
+              <Space size="small">
+                <Button
+                  size="small"
+                  onClick={() => onDecrement(row.items)}
+                >
+                  -
+                </Button>
+                <Button
+                  size="small"
+                  type="primary"
+                  onClick={() => onIncrement(row.items)}
+                >
+                  +
+                </Button>
+              </Space>
+            ),
           },
         ];
       },

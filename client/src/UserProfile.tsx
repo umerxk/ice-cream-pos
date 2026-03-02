@@ -21,14 +21,9 @@ interface Props {
 
 const drawerWidth = 240;
 const navItems = [
-  {
-  title: "Home",
-  path: "/"
-},
-{
-  title: "Dashboard",
-  path: "/dashboard"
-}
+  { title: "Home", path: "/" },
+  { title: "Dashboard", path: "/dashboard" },
+  { title: "Menu Admin", path: "/admin/menu" },
 ];
 
 export default function UserProfile(props: Props) {
@@ -49,7 +44,7 @@ export default function UserProfile(props: Props) {
       <List>
         {navItems.map((item) => (
           <ListItem key={item.title} disablePadding>
-            <ListItemButton sx={{ textAlign: 'center' }}>
+            <ListItemButton sx={{ textAlign: 'center' }} onClick={() => navigate(item.path)}>
               <ListItemText primary={item.title} />
             </ListItemButton>
           </ListItem>

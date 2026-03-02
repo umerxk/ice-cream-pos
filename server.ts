@@ -5,15 +5,18 @@ const app = fastify();
 const users = require("./Database/UserSchema");
 const orderDB = require("./Database/OrderSchema");
 const DailyCounter = require("./Database/DailyCounter");
+const menuItemDB = require("./Database/MenuItemSchema");
+const categoryDB = require("./Database/CategorySchema");
 const mongoosed = require("mongoose");
 require("dotenv").config();
 
-
+// SERVER_ROLE:
+// - "local"  (default): local Mongo + optional Atlas, full CRUD
+// - "remote": Atlas-only, READ-ONLY (all mutating routes return 405)
+const SERVER_ROLE = process.env.SERVER_ROLE || "local";
+const IS_REMOTE = SERVER_ROLE === "remote";
 
 const start = async () => {
-
-
-
   await app.register(cors, {
     origin: "*",
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -22,13 +25,16 @@ const start = async () => {
   });
 
 
+  // Local MongoDB connection (disabled in remote role)
   try {
-    if (process.env.RENDER) {
-      console.log("🌍 Running on Render — skipping local MongoDB");
-    } else {
+    if (!IS_REMOTE && !process.env.RENDER) {
       const localMongoUri = "mongodb://127.0.0.1:27017/devDB";
       mongoosed.connect(localMongoUri);
       console.log("✅ Connected to Local MongoDB");
+    } else if (IS_REMOTE) {
+      console.log("🌍 SERVER_ROLE=remote — skipping local MongoDB");
+    } else {
+      console.log("🌍 Running on Render — skipping local MongoDB");
     }
   } catch (e: any) {
     console.error("❌ Local DB connection error:", e.message);
@@ -37,6 +43,8 @@ const start = async () => {
   let AtlasOrder: any;
   let AtlasUser: any;
   let AtlasDailyCounter: any;
+  let AtlasMenuItem: any;
+  let AtlasCategory: any;
   try {
     const atlasMongoUri = process.env.MONGODB_URI;
     if (atlasMongoUri) {
@@ -49,6 +57,8 @@ const start = async () => {
       AtlasOrder = atlasConn.model("Order", orderDB.schema);
       AtlasUser = atlasConn.model("User", users.schema);
       AtlasDailyCounter = atlasConn.model("DailyCounter", DailyCounter.schema);
+      AtlasMenuItem = atlasConn.model("MenuItem", menuItemDB.schema);
+      AtlasCategory = atlasConn.model("Category", categoryDB.schema);
     } else {
       console.warn("⚠️  MONGODB_URI not set; /atlas routes will be unavailable");
     }
@@ -67,6 +77,226 @@ const start = async () => {
       reply.send(allOrders);
     } catch (err) {
       console.log(err);
+    }
+  });
+
+  // ===================== MENU (local) =====================
+  app.get("/menu", async (request: any, reply: any) => {
+    try {
+      const items = await menuItemDB.find({}).sort({ category: 1, label: 1 });
+      reply.send(items);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to fetch menu" });
+    }
+  });
+
+  app.get("/menu/categories", async (request: any, reply: any) => {
+    try {
+      const [defined, fromItems] = await Promise.all([
+        categoryDB.find({}).sort({ sortOrder: 1, label: 1 }).select("label"),
+        menuItemDB.distinct("category"),
+      ]);
+      const definedLabels = defined.map((c: any) => c.label);
+      const extra = (fromItems || []).filter((c: string) => !definedLabels.includes(c));
+      reply.send([...definedLabels, ...extra.sort()]);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to fetch categories" });
+    }
+  });
+
+  app.get("/categories", async (request: any, reply: any) => {
+    try {
+      const list = await categoryDB.find({}).sort({ sortOrder: 1, label: 1 });
+      reply.send(list);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to fetch categories" });
+    }
+  });
+
+  app.post("/categories", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const { label, sortOrder } = request.body || {};
+      if (!label || typeof label !== "string" || !label.trim()) {
+        return reply.code(400).send({ error: "label is required" });
+      }
+      const created = await categoryDB.create({
+        label: label.trim(),
+        sortOrder: sortOrder != null ? Number(sortOrder) : 0,
+      });
+      // Mirror to Atlas (best-effort, non-blocking)
+      if (AtlasCategory && !IS_REMOTE) {
+        AtlasCategory.create({
+          label: created.label,
+          sortOrder: created.sortOrder,
+        }).catch((err: any) =>
+          console.error("Atlas mirror failed (create category):", err?.message || err)
+        );
+      }
+      reply.send(created);
+    } catch (err: any) {
+      if (err?.code === 11000) return reply.code(400).send({ error: "Category already exists" });
+      console.error(err);
+      reply.code(500).send({ error: "Failed to create category" });
+    }
+  });
+
+  app.put("/categories/:id", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const { id } = request.params;
+      const { label, sortOrder } = request.body || {};
+      const update: any = {};
+      if (label != null) update.label = String(label).trim();
+      if (sortOrder != null) update.sortOrder = Number(sortOrder);
+      const updated = await categoryDB.findByIdAndUpdate(id, update, { new: true });
+      if (!updated) return reply.code(404).send({ error: "Category not found" });
+      if (AtlasCategory && !IS_REMOTE) {
+        AtlasCategory.findByIdAndUpdate(id, update, { new: true }).catch((err: any) =>
+          console.error("Atlas mirror failed (update category):", err?.message || err)
+        );
+      }
+      reply.send(updated);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to update category" });
+    }
+  });
+
+  app.delete("/categories/:id", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const { id } = request.params;
+      const deleted = await categoryDB.findByIdAndDelete(id);
+      if (!deleted) return reply.code(404).send({ error: "Category not found" });
+      if (AtlasCategory && !IS_REMOTE) {
+        AtlasCategory.findByIdAndDelete(id).catch((err: any) =>
+          console.error("Atlas mirror failed (delete category):", err?.message || err)
+        );
+      }
+      reply.send({ ok: true });
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to delete category" });
+    }
+  });
+
+  app.post("/seed-categories", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const list = request.body?.categories;
+      if (!Array.isArray(list) || list.length === 0) {
+        return reply.code(400).send({ error: "Body must contain an array 'categories' with { label, sortOrder? }" });
+      }
+      const toInsert = list.map((c: any, index: number) => ({
+        label: String(c?.label ?? "").trim(),
+        sortOrder: c?.sortOrder != null ? Number(c.sortOrder) : index,
+      })).filter((c: any) => c.label);
+      await categoryDB.deleteMany({});
+      const created = await categoryDB.insertMany(toInsert);
+       // Mirror full replacement to Atlas
+      if (AtlasCategory && !IS_REMOTE) {
+        AtlasCategory.deleteMany({})
+          .then(() => AtlasCategory.insertMany(toInsert))
+          .catch((err: any) =>
+            console.error("Atlas mirror failed (seed categories):", err?.message || err)
+          );
+      }
+      reply.send({ ok: true, count: created.length });
+    } catch (err: any) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to seed categories" });
+    }
+  });
+
+  app.post("/menu", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const { label, value, price, category } = request.body || {};
+      if (!label || !value || price == null || !category) {
+        return reply.code(400).send({ error: "label, value, price, and category are required" });
+      }
+      const created = await menuItemDB.create({ label, value, price, category });
+      if (AtlasMenuItem && !IS_REMOTE) {
+        AtlasMenuItem.create({ label, value, price, category }).catch((err: any) =>
+          console.error("Atlas mirror failed (create menu item):", err?.message || err)
+        );
+      }
+      reply.send(created);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to create menu item" });
+    }
+  });
+
+  app.put("/menu/:id", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const { id } = request.params;
+      const { label, value, price, category } = request.body || {};
+      const updated = await menuItemDB.findByIdAndUpdate(
+        id,
+        { ...(label != null && { label }), ...(value != null && { value }), ...(price != null && { price }), ...(category != null && { category }) },
+        { new: true }
+      );
+      if (!updated) return reply.code(404).send({ error: "Menu item not found" });
+      if (AtlasMenuItem && !IS_REMOTE) {
+        AtlasMenuItem.findByIdAndUpdate(
+          id,
+          { ...(label != null && { label }), ...(value != null && { value }), ...(price != null && { price }), ...(category != null && { category }) },
+          { new: true }
+        ).catch((err: any) =>
+          console.error("Atlas mirror failed (update menu item):", err?.message || err)
+        );
+      }
+      reply.send(updated);
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to update menu item" });
+    }
+  });
+
+  app.delete("/menu/:id", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const { id } = request.params;
+      const deleted = await menuItemDB.findByIdAndDelete(id);
+      if (!deleted) return reply.code(404).send({ error: "Menu item not found" });
+      if (AtlasMenuItem && !IS_REMOTE) {
+        AtlasMenuItem.findByIdAndDelete(id).catch((err: any) =>
+          console.error("Atlas mirror failed (delete menu item):", err?.message || err)
+        );
+      }
+      reply.send({ ok: true });
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to delete menu item" });
+    }
+  });
+
+  app.post("/seed-menu", async (request: any, reply: any) => {
+    try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
+      const items = request.body?.items;
+      if (!Array.isArray(items) || items.length === 0) {
+        return reply.code(400).send({ error: "Body must contain an array 'items'" });
+      }
+      await menuItemDB.deleteMany({});
+      const created = await menuItemDB.insertMany(items);
+      if (AtlasMenuItem && !IS_REMOTE) {
+        AtlasMenuItem.deleteMany({})
+          .then(() => AtlasMenuItem.insertMany(items))
+          .catch((err: any) =>
+            console.error("Atlas mirror failed (seed menu):", err?.message || err)
+          );
+      }
+      reply.send({ ok: true, count: created.length });
+    } catch (err) {
+      console.error(err);
+      reply.code(500).send({ error: "Failed to seed menu" });
     }
   });
 
@@ -565,6 +795,7 @@ const start = async () => {
 
     app.post("/atlas/auth/register", async (request: any, reply: any) => {
       try {
+        if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
         const exists = await AtlasUser.findOne({ email: request.body.email });
         if (exists) return reply.send({ msg: "Email already registered" });
         const newUser = await AtlasUser.create(request.body);
@@ -588,6 +819,7 @@ const start = async () => {
 
     app.post("/atlas/add-order", async (request: any, reply: any) => {
       try {
+        if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
         const { serverName, tableNo, order } = request.body;
         const onumber = await atlasLatestRecord();
         const orderNumber = onumber.length ? onumber[0]?.orderNumber + 1 : 1;
@@ -624,6 +856,165 @@ const start = async () => {
       }
     });
 
+    // ===================== MENU (Atlas) =====================
+    if (AtlasMenuItem) {
+      app.get("/atlas/menu", async (request: any, reply: any) => {
+        try {
+          const items = await AtlasMenuItem.find({}).sort({ category: 1, label: 1 });
+          reply.send(items);
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to fetch menu (atlas)" });
+        }
+      });
+
+      app.get("/atlas/menu/categories", async (request: any, reply: any) => {
+        try {
+          const [defined, fromItems] = await Promise.all([
+            AtlasCategory ? AtlasCategory.find({}).sort({ sortOrder: 1, label: 1 }).select("label") : [],
+            AtlasMenuItem.distinct("category"),
+          ]);
+          const definedLabels = (defined || []).map((c: any) => c.label);
+          const extra = (fromItems || []).filter((c: string) => !definedLabels.includes(c));
+          reply.send([...definedLabels, ...extra.sort()]);
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to fetch categories (atlas)" });
+        }
+      });
+
+      app.post("/atlas/menu", async (request: any, reply: any) => {
+        try {
+          const { label, value, price, category } = request.body || {};
+          if (!label || !value || price == null || !category) {
+            return reply.code(400).send({ error: "label, value, price, and category are required" });
+          }
+          const created = await AtlasMenuItem.create({ label, value, price, category });
+          reply.send(created);
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to create menu item (atlas)" });
+        }
+      });
+
+      app.put("/atlas/menu/:id", async (request: any, reply: any) => {
+        try {
+          const { id } = request.params;
+          const { label, value, price, category } = request.body || {};
+          const updated = await AtlasMenuItem.findByIdAndUpdate(
+            id,
+            { ...(label != null && { label }), ...(value != null && { value }), ...(price != null && { price }), ...(category != null && { category }) },
+            { new: true }
+          );
+          if (!updated) return reply.code(404).send({ error: "Menu item not found" });
+          reply.send(updated);
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to update menu item (atlas)" });
+        }
+      });
+
+      app.delete("/atlas/menu/:id", async (request: any, reply: any) => {
+        try {
+          const { id } = request.params;
+          const deleted = await AtlasMenuItem.findByIdAndDelete(id);
+          if (!deleted) return reply.code(404).send({ error: "Menu item not found" });
+          reply.send({ ok: true });
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to delete menu item (atlas)" });
+        }
+      });
+
+      app.post("/atlas/seed-menu", async (request: any, reply: any) => {
+        try {
+          const items = request.body?.items;
+          if (!Array.isArray(items) || items.length === 0) {
+            return reply.code(400).send({ error: "Body must contain an array 'items'" });
+          }
+          await AtlasMenuItem.deleteMany({});
+          const created = await AtlasMenuItem.insertMany(items);
+          reply.send({ ok: true, count: created.length });
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to seed menu (atlas)" });
+        }
+      });
+    }
+
+    if (AtlasCategory) {
+      app.get("/atlas/categories", async (request: any, reply: any) => {
+        try {
+          const list = await AtlasCategory.find({}).sort({ sortOrder: 1, label: 1 });
+          reply.send(list);
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to fetch categories (atlas)" });
+        }
+      });
+      app.post("/atlas/categories", async (request: any, reply: any) => {
+        try {
+          const { label, sortOrder } = request.body || {};
+          if (!label || typeof label !== "string" || !label.trim()) {
+            return reply.code(400).send({ error: "label is required" });
+          }
+          const created = await AtlasCategory.create({
+            label: label.trim(),
+            sortOrder: sortOrder != null ? Number(sortOrder) : 0,
+          });
+          reply.send(created);
+        } catch (err: any) {
+          if (err?.code === 11000) return reply.code(400).send({ error: "Category already exists" });
+          console.error(err);
+          reply.code(500).send({ error: "Failed to create category (atlas)" });
+        }
+      });
+      app.put("/atlas/categories/:id", async (request: any, reply: any) => {
+        try {
+          const { id } = request.params;
+          const { label, sortOrder } = request.body || {};
+          const update: any = {};
+          if (label != null) update.label = String(label).trim();
+          if (sortOrder != null) update.sortOrder = Number(sortOrder);
+          const updated = await AtlasCategory.findByIdAndUpdate(id, update, { new: true });
+          if (!updated) return reply.code(404).send({ error: "Category not found" });
+          reply.send(updated);
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to update category (atlas)" });
+        }
+      });
+      app.delete("/atlas/categories/:id", async (request: any, reply: any) => {
+        try {
+          const { id } = request.params;
+          const deleted = await AtlasCategory.findByIdAndDelete(id);
+          if (!deleted) return reply.code(404).send({ error: "Category not found" });
+          reply.send({ ok: true });
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to delete category (atlas)" });
+        }
+      });
+      app.post("/atlas/seed-categories", async (request: any, reply: any) => {
+        try {
+          const list = request.body?.categories;
+          if (!Array.isArray(list) || list.length === 0) {
+            return reply.code(400).send({ error: "Body must contain an array 'categories'" });
+          }
+          const toInsert = list.map((c: any, index: number) => ({
+            label: String(c?.label ?? "").trim(),
+            sortOrder: c?.sortOrder != null ? Number(c.sortOrder) : index,
+          })).filter((c: any) => c.label);
+          await AtlasCategory.deleteMany({});
+          const created = await AtlasCategory.insertMany(toInsert);
+          reply.send({ ok: true, count: created.length });
+        } catch (err) {
+          console.error(err);
+          reply.code(500).send({ error: "Failed to seed categories (atlas)" });
+        }
+      });
+    }
+
     // Sales by Product between two dates - Atlas
     app.get("/atlas/sales-by-product-range", async (request: any, reply: any) => {
       try {
@@ -659,9 +1050,15 @@ const start = async () => {
 
   app.post("/auth/register", async (request: any, reply: any) => {
     try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
       const exists = await users.findOne({ email: request.body.email });
       if (exists) return reply.send({ msg: "Email already registered" });
       const newUser = await users.create(request.body);
+      if (AtlasUser && !IS_REMOTE) {
+        AtlasUser.create(request.body).catch((err: any) =>
+          console.error("Atlas mirror failed (create user):", err?.message || err)
+        );
+      }
       reply.send(newUser);
     } catch (err) {
       console.log(err);
@@ -685,6 +1082,7 @@ const start = async () => {
 
   app.post("/add-order", async (request: any, reply: any) => {
     try {
+      if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
       const { serverName, tableNo, order } = request.body;
       const onumber = await latestRecord();
       const orderNumber = onumber.length ? onumber[0]?.orderNumber + 1 : 1;
@@ -716,6 +1114,19 @@ const start = async () => {
       newOrder.orderDetails = finalOrder;
       const orderCreated = await newOrder.save();
       reply.send(orderCreated);
+      // Mirror to Atlas orders (best-effort, non-blocking)
+      if (AtlasOrder && !IS_REMOTE) {
+        AtlasOrder.create({
+          serverName,
+          tableNo,
+          orderNumber,
+          dailyOrderNumber: newOrder.dailyOrderNumber,
+          dailyOrderDate: newOrder.dailyOrderDate,
+          orderDetails: finalOrder,
+        }).catch((err: any) =>
+          console.error("Atlas mirror failed (create order):", err?.message || err)
+        );
+      }
     } catch (err) {
       console.log(err);
     }

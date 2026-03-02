@@ -5,7 +5,7 @@ const { RangePicker } = DatePicker;
 const url = "http://localhost:5003";
 
 export default function DateRangePicker({ sendToParent }: any) {
-  const onRangeChange = async (dates: any, dateStrings: [string, string]) => {
+  const onRangeChange = async (_dates: any, dateStrings: [string, string]) => {
     const [start, end] = dateStrings;
     if (start && end) {
       const [saleRes, custRes, itemsRes] = await Promise.all([

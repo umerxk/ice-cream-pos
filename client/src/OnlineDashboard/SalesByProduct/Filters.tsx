@@ -1,12 +1,13 @@
 import { DatePicker, Select, Space } from "antd";
 import dayjs from "dayjs";
-import { wholeMenu } from "../../Menu";
-
-const categories = Array.from(
-  new Set(wholeMenu.map((i: any) => i.category))
-).map((c) => ({ label: c, value: c }));
+import { useMenu } from "../../MenuContext";
 
 export default function SalesByProductFilters({ onChange }: any) {
+  const { wholeMenu } = useMenu();
+  const categories = Array.from(
+    new Set(wholeMenu.map((i: any) => i.category))
+  ).map((c) => ({ label: c, value: c }));
+
   const handleDate = (_date: any, dateString: string) => {
     onChange((prev: any) => ({ ...prev, date: dateString || "all" }));
   };

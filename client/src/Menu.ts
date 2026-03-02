@@ -683,27 +683,162 @@ export const fries = [
     label: "Plain fries",
     value: "Fries",
     price: 300,
-    category: "Fries",
+    category: "fries",
   },
   {
     label: "Waffle Fries",
     value: "Fries",
     price: 380,
-    category: "Soda",
+    category: "fries",
   },
   {
     label: "Curly Fries",
     value: "Fries",
     price: 380,
-    category: "Fries",
+    category: "fries",
   },
   {
     label: "Potato Wadges",
     value: "Fries",
     price: 350,
-    category: "Fries",
+    category: "fries",
   },
 ];
+
+export const sodas = [
+  {
+    label: "Lime Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Lime Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Mint Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Mint Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Green Apple Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Green Apple Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Orange Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Orange Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Apple Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Apple Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "PineApple Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "PineApple Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Blueberry Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Blueberry Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Strawberry Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Strawberry Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Peach Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Peach Soda Small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Aloo Bukhara Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Aloo Bukhara soda small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+  {
+    label: "Anar Soda Large",
+    value: "Soda",
+    price: 200,
+    category: "sodas",
+  },
+  {
+    label: "Anar soda small",
+    value: "Soda",
+    price: 180,
+    category: "sodas",
+  },
+]
 
 export const wholeMenu = [
   ...blizzerd,
@@ -714,6 +849,7 @@ export const wholeMenu = [
   ...sundaes,
   ...beverages,
   ...fries,
+  ...sodas
 ];
 
 export const categories = [
@@ -755,4 +891,5 @@ export const wholeMenuCategories = [
   sundaes,
   beverages,
   fries,
+  sodas
 ];

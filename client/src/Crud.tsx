@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
-import { categories, wholeMenu, wholeMenuCategories } from "./Menu";
+import { useNavigate, useParams } from "react-router-dom";
+import { useMenu } from "./MenuContext";
 import { Button } from "@mui/material";
 import { servers, tableNo } from "./servers";
-import { MinusCircleOutlined, PlusCircleOutlined } from "@ant-design/icons";
+import { MinusCircleOutlined, PlusCircleOutlined, CarOutlined } from "@ant-design/icons";
 import { Input, Card } from "antd";
 import Bill from "./Bill";
 import ItemDetails from "./BillDetails/ItemDetails/ItemDetails";
@@ -10,11 +11,12 @@ import OrderBy from "./crud/OrderBy";
 import axios from "axios";
 import Category from "./Category";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { useNavigate } from "react-router-dom";
+import { getCategoryIcon, getCategoryDisplayName } from "./adminMenuIcons";
 
 const { Meta } = Card;
 const { Search } = Input;
 function Crud() {
+  const { wholeMenu, categories, wholeMenuCategories } = useMenu();
   const userFields = {
     serverName: servers[0],
     tableNo: tableNo[0].value,
@@ -28,25 +30,34 @@ function Crud() {
   const [myOrder, setMyOrder] = useState<any>([]);
   const [currentItem, setCurrentItem] = useState<any>("");
   const navigate = useNavigate();
+  const { categoryName } = useParams<{ categoryName?: string }>();
+
+  useEffect(() => {
+    if (categoryName != null && categories.length > 0) {
+      const decoded = decodeURIComponent(categoryName);
+      const index = categories.findIndex((c) => (c.label || "").toLowerCase() === decoded.toLowerCase());
+      setCurrentItem(index >= 0 ? index : "");
+    } else {
+      setCurrentItem("");
+    }
+  }, [categoryName, categories]);
 
   const handleSubmit = async (event: any) => {
     event.preventDefault();
-    console.log("hello")
+    console.log("hello");
     const filteredData = getFilteredData(userData);
 
-    axios.post("http://localhost:5003/add-order", filteredData)
+    axios
+      .post("http://localhost:5003/add-order", filteredData)
       .then(() => console.log("Saved locally"))
       .catch(err => console.error("Local save failed:", err));
 
-    axios.post("https://ice-cream-pos.up.railway.app/add-order", filteredData)
-      .then(() => console.log("Saved to Railway/Atlas"))
-      .catch(err => console.error("Remote save failed:", err));
-
     setSubmit(true);
     setUserData(userFields);
+    setCurrentItem("");
     await handlePrint();
     lorder();
-    window.location.href = '/'
+    navigate("/");
   };
 
   useEffect(() => {
@@ -133,7 +144,8 @@ function Crud() {
       );
       if (alreadyExist > -1) {
         let newOrder = [...myOrder];
-        newOrder[alreadyExist].count += 1;
+        const currentCount = Number(newOrder[alreadyExist].count) || 0;
+        newOrder[alreadyExist].count = currentCount + 1;
         setMyOrder(newOrder);
         return;
       }
@@ -151,16 +163,47 @@ function Crud() {
       const alreadyExist = myOrder.findIndex(
         (el: any) => el.label === data.label
       );
-      if (alreadyExist > -1) {
-        let newOrder = [...myOrder];
-        newOrder[alreadyExist].count -= 1;
-        setMyOrder(newOrder);
-        return;
+      if (alreadyExist === -1) return;
+
+      let newOrder = [...myOrder];
+      const currentCount = Number(newOrder[alreadyExist].count) || 0;
+
+      // If this was the last one, remove the item entirely
+      if (currentCount <= 1) {
+        newOrder.splice(alreadyExist, 1);
+      } else {
+        newOrder[alreadyExist].count = currentCount - 1;
       }
+
+      setMyOrder(newOrder);
     }
   };
 
-  console.log("wholeMenuCategories", wholeMenuCategories);
+  const incrementOrderItem = (label: string) => {
+    setMyOrder((prev: any[]) => {
+      const idx = prev.findIndex((row) => row.label === label);
+      if (idx === -1) return prev;
+      const next = [...prev];
+      const currentCount = Number(next[idx].count) || 0;
+      next[idx] = { ...next[idx], count: currentCount + 1 };
+      return next;
+    });
+  };
+
+  const decrementOrderItem = (label: string) => {
+    setMyOrder((prev: any[]) => {
+      const idx = prev.findIndex((row) => row.label === label);
+      if (idx === -1) return prev;
+      const next = [...prev];
+      const currentCount = Number(next[idx].count) || 0;
+      if (currentCount <= 1) {
+        next.splice(idx, 1);
+      } else {
+        next[idx] = { ...next[idx], count: currentCount - 1 };
+      }
+      return next;
+    });
+  };
 
   const filtered: any = () => {
     if (!text) return wholeMenuCategories[currentItem];
@@ -169,186 +212,123 @@ function Crud() {
     );
   };
 
-  const getImg = (value: string) => {
-    if (value === "blizzerd") {
-      return "ice.svg";
-    }
-    if (value === "shakes") {
-      return "shakes.svg";
-    }
-    if (value === "cups") {
-      return "cup.svg";
-    }
-    if (value === "sundaes") {
-      return "sundaes.svg";
-    }
-    if (value === "cones") {
-      return "cones.svg";
-    }
-    if (value === "delights") {
-      return "cake.svg";
-    }
-    if (value === "beverages") {
-      return "coffee.svg";
-    }
-    if (value === "fries") {
-      return "https://i.etsystatic.com/40841593/r/il/157e5a/4687156264/il_fullxfull.4687156264_4e7i.jpg";
-    }
-    if (value === "sodas") {
-      return "https://tse3.mm.bing.net/th/id/OIP.nUrGHh0Am1s_ZhquwfWv0QHaF7?rs=1&pid=ImgDetMain&o=7&rm=3";
-    }
-
-  };
-
-
-
   const handleItem = (value: any) => {
     const index = categories.findIndex((el) => el.label === value);
     setCurrentItem(index);
+    navigate(`/category/${encodeURIComponent(value)}`, { replace: false });
   };
 
   const isCatSelected = useMemo(() => {
     return !!currentItem || currentItem === 0;
   }, [currentItem]);
 
-  console.log(isCatSelected, "isC at selected");
-
   return (
-    <div style={{ marginTop: 100 }}>
+    <div style={{ marginTop: 100, minHeight: "calc(100vh - 120px)", background: "#f5f6f8", padding: "24px 24px 80px" }}>
       {isCatSelected && (
-        <Search
-          placeholder="Search Items"
-          onSearch={onSearch}
-          style={{ width: 300, marginLeft: 50 }}
-        />
+        <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+          <div
+            onClick={() => { setCurrentItem(""); setText(""); navigate("/"); }}
+            style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", color: "#1890ff", fontWeight: 500 }}
+          >
+            <ArrowBackIcon style={{ fontSize: 24 }} />
+            <span>Back to categories</span>
+          </div>
+          <Search
+            placeholder="Search items..."
+            onSearch={onSearch}
+            style={{ width: 280 }}
+            allowClear
+          />
+          <span style={{ color: "#666", fontSize: 15 }}>{getCategoryDisplayName(categories[currentItem]?.label)}</span>
+        </div>
       )}
 
-      <div style={{ display: "flex", flexDirection: "column" }}>
-        {isCatSelected && (
-          <div
-            onClick={() => {
-              setCurrentItem("");
-              setText("");
-            }}
-            style={{
-              display: "flex",
-              gap: 10,
-              alignItems: "center",
-              marginTop: 50,
-              cursor: "pointer",
-            }}
-          >
-            <ArrowBackIcon
-              style={{
-                marginLeft: 70,
-                fontSize: 30,
-              }}
-            />
-            <h2>{categories[currentItem]?.label}</h2>
-          </div>
-        )}
-        <form onSubmit={handleSubmit} className="form">
-          {currentItem === "" ? (
-            <div
-              style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 10,
-                width: "80%",
-              }}
-            >
-              {categories.map((cat, index) => (
-                <Category
-                  onClick={() => handleItem(cat.label)}
-                  getImg={getImg}
-                  key={index}
-                  cat={cat}
-                />
-              ))}
-            </div>
-          ) : (
-            <div
-              style={{
-                width: "65%",
-                overflow: "scroll",
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 30,
-                marginLeft: 20,
-                marginTop: 10,
-              }}
-            >
-              {filtered()?.map((el: any, index: number) => (
-                <Card
-                  key={index}
-                  style={{ width: 260 }}
-                  cover={
-                    <img
-                      alt="example"
-                      src={getImg(el.category)}
-                      height={100}
-                      width={100}
+      <div style={{ display: "flex", gap: 28, alignItems: "flex-start", maxWidth: 1600, margin: "0 auto", flexWrap: "wrap" }}>
+        <div style={{ flex: "1 1 400px", minWidth: 0 }}>
+          <form id="order-form" onSubmit={handleSubmit} className="form">
+            {currentItem === "" ? (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 20, justifyContent: "flex-start" }}>
+                {categories.map((cat, index) => (
+                  <Category onClick={() => handleItem(cat.label)} key={index} cat={cat} />
+                ))}
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
+                {filtered()?.map((el: any, index: number) => (
+                  <Card
+                    key={index}
+                    hoverable
+                    style={{
+                      width: 240,
+                      borderRadius: 14,
+                      border: "none",
+                      boxShadow: "0 4px 14px rgba(0,0,0,0.06)",
+                      overflow: "hidden",
+                    }}
+                    cover={
+                      <div style={{ height: 120, background: "#f8f9fa", display: "flex", alignItems: "center", justifyContent: "center", padding: 12 }}>
+                        {(el.category || "").toLowerCase() === "deliver" ? (
+                          <CarOutlined style={{ fontSize: 56, color: "#1890ff" }} />
+                        ) : (el.category || "").toLowerCase() === "fries" ? (
+                          <span style={{ fontSize: 56 }} role="img" aria-label="fries">🍟</span>
+                        ) : (
+                          <img
+                            alt=""
+                            src={getCategoryIcon(el.category)}
+                            style={{ maxHeight: 80, maxWidth: 80, objectFit: "contain" }}
+                            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                          />
+                        )}
+                      </div>
+                    }
+                    actions={[
+                      <MinusCircleOutlined key="minus" onClick={(ev) => { ev.stopPropagation(); handleMenu("minus", el); }} style={{ fontSize: 20 }} />,
+                      <PlusCircleOutlined key="plus" onClick={(ev) => { ev.stopPropagation(); handleMenu("add", el); }} style={{ fontSize: 20 }} />,
+                    ]}
+                  >
+                    <Meta
+                      title={<span style={{ fontWeight: 600 }}>{el.label}</span>}
+                      description={<span style={{ color: "#52c41a", fontWeight: 500 }}>{typeof el.price === "object" ? (el.price?.large ?? el.price?.small) : el.price} PKR</span>}
                     />
-                  }
-                  actions={[
-                    <MinusCircleOutlined
-                      onClick={() => handleMenu("minus", el)}
-                    />,
-                    <PlusCircleOutlined
-                      onClick={() => handleMenu("add", el)}
-                    />,
-                  ]}
-                >
-                  <Meta
-                    title={el.label}
-                    description={`Price: ${el.price?.small ? el.price?.large : el.price
-                      } PKR`}
-                  />
-                </Card>
-              ))}
-            </div>
-          )}
-          <div
-            style={{ width: 500, marginTop: `${isCatSelected ? -200 : 0}px` }}
-          >
-            <OrderBy
-              submit={submit}
-              handleForm={handleForm}
-              userData={userData}
-            />
-            <ItemDetails
-              myOrder={myOrder}
+                  </Card>
+                ))}
+              </div>
+            )}
+            <Bill
+              grandTotal={getGrandTotal()}
               getPrice={getPrice}
               userData={userData}
+              orderNumber={orderNumber}
+              myOrder={myOrder}
+              dailyOrderNumber={dailyOrderNumber}
             />
-            <div
-              className="form-group"
-              style={{
-                marginTop: 20,
-                marginBottom: 100,
-                justifyContent: "end",
-                display: "flex",
-              }}
-            >
+          </form>
+        </div>
+        <div style={{ width: 460, flexShrink: 0, position: "sticky", top: 100 }}>
+          <Card
+            style={{ borderRadius: 14, boxShadow: "0 4px 20px rgba(0,0,0,0.08)", border: "none" }}
+            bodyStyle={{ padding: "24px" }}
+          >
+            <OrderBy submit={submit} handleForm={handleForm} userData={userData} />
+            <ItemDetails
+              myOrder={myOrder}
+              onIncrement={incrementOrderItem}
+              onDecrement={decrementOrderItem}
+            />
+            <div style={{ marginTop: 24, display: "flex", justifyContent: "flex-end" }}>
               <Button
-                style={{ height: 50, width: 150 }}
                 type="submit"
-                className="submit-button"
                 variant="contained"
+                form="order-form"
+                disabled={myOrder.length === 0}
+                title={myOrder.length === 0 ? "Add items to your order first" : ""}
+                style={{ height: 48, minWidth: 160, borderRadius: 10, fontWeight: 600, fontSize: 16 }}
               >
                 Order Now
               </Button>
             </div>
-          </div>
-          <Bill
-            grandTotal={getGrandTotal()}
-            getPrice={getPrice}
-            userData={userData}
-            orderNumber={orderNumber}
-            myOrder={myOrder}
-            dailyOrderNumber={dailyOrderNumber}
-          />
-        </form>
+          </Card>
+        </div>
       </div>
     </div>
   );

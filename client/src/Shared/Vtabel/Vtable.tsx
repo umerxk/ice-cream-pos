@@ -1,18 +1,15 @@
 import { Table } from "antd";
 
 const Vtable = ({ getCols, isPagination }: any) => {
-  const tableStyle = {
-    fontSize: 400,
-  };
-
   return (
     <Table
-      style={tableStyle}
+      style={{ fontSize: 14 }}
       columns={getCols.cols()}
       dataSource={getCols.data()}
       scroll={{ y: 240 }}
       pagination={!isPagination ? false : { position: ["bottomRight"] }}
-      size="large"
+      size="middle"
+      locale={{ emptyText: "No items yet — pick from the menu" }}
     />
   );
 };
