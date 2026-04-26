@@ -9,6 +9,8 @@ export type MenuItem = {
   value: string;
   price: number | { small?: number; large?: number };
   category: string;
+  /** Display order within the same category (lower = first). */
+  sortOrder?: number;
 };
 
 type MenuContextValue = {
@@ -38,7 +40,8 @@ export function MenuProvider({ children }: { children: ReactNode }) {
         axios.get<string[]>(`${API_BASE}/menu/categories`),
       ]);
       const items = itemsRes.data || [];
-      const catList = (catRes.data || []).sort();
+      // Preserve server order (sortOrder from DB + extras). Do not .sort() — that would alphabetize and ignore display order.
+      const catList = catRes.data || [];
       if (items.length === 0) {
         setWholeMenu(fallbackMenu.wholeMenu as MenuItem[]);
         setCategories(fallbackMenu.categories);
@@ -47,7 +50,20 @@ export function MenuProvider({ children }: { children: ReactNode }) {
         setWholeMenu(items);
         setCategories(catList.map((c) => ({ label: c })));
         setWholeMenuCategories(
-          catList.map((cat) => items.filter((i) => i.category === cat))
+          catList.map((cat) =>
+            items
+              .filter((i) => i.category === cat)
+              .sort((a, b) => {
+                // sortOrder 0 / unset = "no preference" → goes to the end (alphabetized).
+                // Non-zero values are explicit priorities (lower = first).
+                const ao = a.sortOrder ?? 0;
+                const bo = b.sortOrder ?? 0;
+                if (ao > 0 && bo > 0) return ao - bo;
+                if (ao > 0) return -1;
+                if (bo > 0) return 1;
+                return String(a.label).localeCompare(b.label, undefined, { sensitivity: "base" });
+              })
+          )
         );
       }
     } catch (err) {

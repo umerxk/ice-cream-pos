@@ -28,8 +28,10 @@ const start = async () => {
   // Local MongoDB connection (disabled in remote role)
   try {
     if (!IS_REMOTE && !process.env.RENDER) {
-      const localMongoUri = "mongodb://127.0.0.1:27017/devDB";
-      mongoosed.connect(localMongoUri);
+      const localMongoUri = process.env.LOCAL_MONGODB_URI || "mongodb://127.0.0.1:27017/devDB";
+      await mongoosed.connect(localMongoUri, {
+        serverSelectionTimeoutMS: 5000,
+      });
       console.log("✅ Connected to Local MongoDB");
     } else if (IS_REMOTE) {
       console.log("🌍 SERVER_ROLE=remote — skipping local MongoDB");
@@ -37,7 +39,13 @@ const start = async () => {
       console.log("🌍 Running on Render — skipping local MongoDB");
     }
   } catch (e: any) {
-    console.error("❌ Local DB connection error:", e.message);
+    console.error("❌ Local DB connection error:", e?.message || e);
+    if (!IS_REMOTE && !process.env.RENDER) {
+      console.error(
+        "💡 Start MongoDB locally (or set LOCAL_MONGODB_URI), then restart the server."
+      );
+      process.exit(1);
+    }
   }
   let atlasConn: any;
   let AtlasOrder: any;
@@ -50,9 +58,14 @@ const start = async () => {
     if (atlasMongoUri) {
       atlasConn = mongoosed.createConnection(atlasMongoUri, {
         serverSelectionTimeoutMS: 5000,
+        // Fail fast when disconnected — never buffer mirrors (avoids long hangs and extra rejections).
+        bufferCommands: false,
       });
       atlasConn.on("connected", () => console.log("✅ MongoDB Atlas connected"));
       atlasConn.on("error", (err: any) => console.error("❌ Atlas connection error:", err?.message || err));
+      void atlasConn.asPromise().catch((err: any) => {
+        console.warn("⚠️  Atlas did not connect; continuing with local Mongo only:", err?.message || err);
+      });
       // Reuse existing schemas via model.schema for multi-connection setup
       AtlasOrder = atlasConn.model("Order", orderDB.schema);
       AtlasUser = atlasConn.model("User", users.schema);
@@ -66,7 +79,11 @@ const start = async () => {
     console.error(e);
   }
 
-
+  /** Best-effort Atlas writes: never block local flow; skip entirely unless Atlas socket is connected. */
+  function atlasMirror(opName: string, fn: () => Promise<any>) {
+    if (IS_REMOTE || !atlasConn || atlasConn.readyState !== 1) return;
+    fn().catch((err: any) => console.error(`Atlas mirror failed (${opName}):`, err?.message || err));
+  }
 
   // Secondary connection to MongoDB Atlas for prefixed `/atlas` routes
 
@@ -83,7 +100,7 @@ const start = async () => {
   // ===================== MENU (local) =====================
   app.get("/menu", async (request: any, reply: any) => {
     try {
-      const items = await menuItemDB.find({}).sort({ category: 1, label: 1 });
+      const items = await menuItemDB.find({}).sort({ category: 1, sortOrder: 1, label: 1 });
       reply.send(items);
     } catch (err) {
       console.error(err);
@@ -123,19 +140,26 @@ const start = async () => {
       if (!label || typeof label !== "string" || !label.trim()) {
         return reply.code(400).send({ error: "label is required" });
       }
+      const nextOrder = sortOrder != null ? Number(sortOrder) : 0;
+      const dup = await categoryDB.findOne({ sortOrder: nextOrder }).select("label").lean();
+      if (dup) {
+        const maxRow = await categoryDB.findOne().sort({ sortOrder: -1 }).select("sortOrder").lean();
+        const bumpTo = (maxRow?.sortOrder ?? 0) + 1;
+        await categoryDB.updateOne({ _id: dup._id }, { $set: { sortOrder: bumpTo } });
+        atlasMirror("bump category for slot", () =>
+          AtlasCategory.updateOne({ label: dup.label }, { $set: { sortOrder: bumpTo } })
+        );
+      }
       const created = await categoryDB.create({
         label: label.trim(),
-        sortOrder: sortOrder != null ? Number(sortOrder) : 0,
+        sortOrder: nextOrder,
       });
-      // Mirror to Atlas (best-effort, non-blocking)
-      if (AtlasCategory && !IS_REMOTE) {
+      atlasMirror("create category", () =>
         AtlasCategory.create({
           label: created.label,
           sortOrder: created.sortOrder,
-        }).catch((err: any) =>
-          console.error("Atlas mirror failed (create category):", err?.message || err)
-        );
-      }
+        })
+      );
       reply.send(created);
     } catch (err: any) {
       if (err?.code === 11000) return reply.code(400).send({ error: "Category already exists" });
@@ -149,16 +173,50 @@ const start = async () => {
       if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
       const { id } = request.params;
       const { label, sortOrder } = request.body || {};
+      const current = await categoryDB.findById(id);
+      if (!current) return reply.code(404).send({ error: "Category not found" });
+
       const update: any = {};
       if (label != null) update.label = String(label).trim();
-      if (sortOrder != null) update.sortOrder = Number(sortOrder);
+
+      let swappedOtherId: string | null = null;
+      if (sortOrder != null) {
+        const nextOrder = Number(sortOrder);
+        const oldOrder = current.sortOrder ?? 0;
+        if (nextOrder !== oldOrder) {
+          const other = await categoryDB.findOne({ sortOrder: nextOrder, _id: { $ne: id } });
+          if (other) {
+            await categoryDB.findByIdAndUpdate(other._id, { sortOrder: oldOrder });
+            swappedOtherId = String(other._id);
+          }
+          update.sortOrder = nextOrder;
+        }
+      }
+
       const updated = await categoryDB.findByIdAndUpdate(id, update, { new: true });
       if (!updated) return reply.code(404).send({ error: "Category not found" });
-      if (AtlasCategory && !IS_REMOTE) {
-        AtlasCategory.findByIdAndUpdate(id, update, { new: true }).catch((err: any) =>
-          console.error("Atlas mirror failed (update category):", err?.message || err)
-        );
+      if (swappedOtherId) {
+        const otherFresh = await categoryDB.findById(swappedOtherId).lean();
+        if (otherFresh?.label != null) {
+          atlasMirror("category swap peer", () =>
+            AtlasCategory.updateOne(
+              { label: String(otherFresh.label) },
+              { $set: { sortOrder: otherFresh.sortOrder ?? 0 } }
+            )
+          );
+        }
       }
+      atlasMirror("category update", () =>
+        AtlasCategory.updateOne(
+          { label: String(current.label) },
+          {
+            $set: {
+              ...(label != null ? { label: String(label).trim() } : {}),
+              sortOrder: updated.sortOrder ?? 0,
+            },
+          }
+        )
+      );
       reply.send(updated);
     } catch (err) {
       console.error(err);
@@ -172,11 +230,7 @@ const start = async () => {
       const { id } = request.params;
       const deleted = await categoryDB.findByIdAndDelete(id);
       if (!deleted) return reply.code(404).send({ error: "Category not found" });
-      if (AtlasCategory && !IS_REMOTE) {
-        AtlasCategory.findByIdAndDelete(id).catch((err: any) =>
-          console.error("Atlas mirror failed (delete category):", err?.message || err)
-        );
-      }
+      atlasMirror("delete category", () => AtlasCategory.findByIdAndDelete(id));
       reply.send({ ok: true });
     } catch (err) {
       console.error(err);
@@ -197,14 +251,9 @@ const start = async () => {
       })).filter((c: any) => c.label);
       await categoryDB.deleteMany({});
       const created = await categoryDB.insertMany(toInsert);
-       // Mirror full replacement to Atlas
-      if (AtlasCategory && !IS_REMOTE) {
-        AtlasCategory.deleteMany({})
-          .then(() => AtlasCategory.insertMany(toInsert))
-          .catch((err: any) =>
-            console.error("Atlas mirror failed (seed categories):", err?.message || err)
-          );
-      }
+      atlasMirror("seed categories", () =>
+        AtlasCategory.deleteMany({}).then(() => AtlasCategory.insertMany(toInsert))
+      );
       reply.send({ ok: true, count: created.length });
     } catch (err: any) {
       console.error(err);
@@ -215,16 +264,26 @@ const start = async () => {
   app.post("/menu", async (request: any, reply: any) => {
     try {
       if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
-      const { label, value, price, category } = request.body || {};
+      const { label, value, price, category, sortOrder } = request.body || {};
       if (!label || !value || price == null || !category) {
         return reply.code(400).send({ error: "label, value, price, and category are required" });
       }
-      const created = await menuItemDB.create({ label, value, price, category });
-      if (AtlasMenuItem && !IS_REMOTE) {
-        AtlasMenuItem.create({ label, value, price, category }).catch((err: any) =>
-          console.error("Atlas mirror failed (create menu item):", err?.message || err)
-        );
+      const cat = String(category);
+      let finalSort = sortOrder != null ? Number(sortOrder) : null;
+      if (finalSort === null || Number.isNaN(finalSort)) {
+        const maxRow = await menuItemDB.findOne({ category: cat }).sort({ sortOrder: -1 }).select("sortOrder").lean();
+        finalSort = (maxRow?.sortOrder ?? -1) + 1;
+      } else {
+        const dup = await menuItemDB.findOne({ category: cat, sortOrder: finalSort }).lean();
+        if (dup) {
+          const maxRow = await menuItemDB.findOne({ category: cat }).sort({ sortOrder: -1 }).select("sortOrder").lean();
+          await menuItemDB.updateOne({ _id: dup._id }, { $set: { sortOrder: (maxRow?.sortOrder ?? 0) + 1 } });
+        }
       }
+      const created = await menuItemDB.create({ label, value, price, category: cat, sortOrder: finalSort });
+      atlasMirror("create menu item", () =>
+        AtlasMenuItem.create({ label, value, price, category: cat, sortOrder: finalSort })
+      );
       reply.send(created);
     } catch (err) {
       console.error(err);
@@ -236,22 +295,59 @@ const start = async () => {
     try {
       if (IS_REMOTE) return reply.code(405).send({ error: "Read-only server" });
       const { id } = request.params;
-      const { label, value, price, category } = request.body || {};
-      const updated = await menuItemDB.findByIdAndUpdate(
-        id,
-        { ...(label != null && { label }), ...(value != null && { value }), ...(price != null && { price }), ...(category != null && { category }) },
-        { new: true }
-      );
-      if (!updated) return reply.code(404).send({ error: "Menu item not found" });
-      if (AtlasMenuItem && !IS_REMOTE) {
-        AtlasMenuItem.findByIdAndUpdate(
-          id,
-          { ...(label != null && { label }), ...(value != null && { value }), ...(price != null && { price }), ...(category != null && { category }) },
-          { new: true }
-        ).catch((err: any) =>
-          console.error("Atlas mirror failed (update menu item):", err?.message || err)
-        );
+      const { label, value, price, category, sortOrder } = request.body || {};
+      const current = await menuItemDB.findById(id);
+      if (!current) return reply.code(404).send({ error: "Menu item not found" });
+
+      const update: any = {};
+      if (label != null) update.label = label;
+      if (value != null) update.value = value;
+      if (price != null) update.price = price;
+
+      const newCat = category != null ? String(category) : null;
+      const catAfter = newCat ?? String(current.category);
+      const catChanged = newCat != null && newCat !== String(current.category);
+      if (newCat != null) update.category = newCat;
+
+      if (sortOrder != null) {
+        const next = Number(sortOrder);
+        const old = current.sortOrder ?? 0;
+        if (!catChanged) {
+          if (next !== old) {
+            const other = await menuItemDB.findOne({
+              category: String(current.category),
+              sortOrder: next,
+              _id: { $ne: id },
+            });
+            if (other) {
+              await menuItemDB.findByIdAndUpdate(other._id, { sortOrder: old });
+            }
+            update.sortOrder = next;
+          }
+        } else {
+          const other = await menuItemDB.findOne({ category: catAfter, sortOrder: next, _id: { $ne: id } });
+          if (other) {
+            const maxRow = await menuItemDB
+              .findOne({ category: catAfter, _id: { $ne: id } })
+              .sort({ sortOrder: -1 })
+              .select("sortOrder")
+              .lean();
+            await menuItemDB.findByIdAndUpdate(other._id, { sortOrder: (maxRow?.sortOrder ?? 0) + 1 });
+          }
+          update.sortOrder = next;
+        }
+      } else if (catChanged) {
+        const maxRow = await menuItemDB
+          .findOne({ category: catAfter, _id: { $ne: id } })
+          .sort({ sortOrder: -1 })
+          .select("sortOrder")
+          .lean();
+        update.sortOrder = (maxRow?.sortOrder ?? -1) + 1;
       }
+
+      const updated = await menuItemDB.findByIdAndUpdate(id, update, { new: true });
+      if (!updated) return reply.code(404).send({ error: "Menu item not found" });
+      atlasMirror("update menu item", () => AtlasMenuItem.findByIdAndUpdate(id, update, { new: true }));
       reply.send(updated);
     } catch (err) {
       console.error(err);
@@ -265,11 +361,7 @@ const start = async () => {
       const { id } = request.params;
       const deleted = await menuItemDB.findByIdAndDelete(id);
       if (!deleted) return reply.code(404).send({ error: "Menu item not found" });
-      if (AtlasMenuItem && !IS_REMOTE) {
-        AtlasMenuItem.findByIdAndDelete(id).catch((err: any) =>
-          console.error("Atlas mirror failed (delete menu item):", err?.message || err)
-        );
-      }
+      atlasMirror("delete menu item", () => AtlasMenuItem.findByIdAndDelete(id));
       reply.send({ ok: true });
     } catch (err) {
       console.error(err);
@@ -285,14 +377,18 @@ const start = async () => {
         return reply.code(400).send({ error: "Body must contain an array 'items'" });
       }
       await menuItemDB.deleteMany({});
-      const created = await menuItemDB.insertMany(items);
-      if (AtlasMenuItem && !IS_REMOTE) {
-        AtlasMenuItem.deleteMany({})
-          .then(() => AtlasMenuItem.insertMany(items))
-          .catch((err: any) =>
-            console.error("Atlas mirror failed (seed menu):", err?.message || err)
-          );
-      }
+      const perCatIndex: Record<string, number> = {};
+      const enriched = (items as any[]).map((raw) => {
+        const c = String(raw.category ?? "");
+        let so = raw.sortOrder;
+        if (so == null || so === "") {
+          perCatIndex[c] = (perCatIndex[c] ?? -1) + 1;
+          so = perCatIndex[c];
+        }
+        return { ...raw, category: c, sortOrder: Number(so) };
+      });
+      const created = await menuItemDB.insertMany(enriched);
+      atlasMirror("seed menu", () => AtlasMenuItem.deleteMany({}).then(() => AtlasMenuItem.insertMany(enriched)));
       reply.send({ ok: true, count: created.length });
     } catch (err) {
       console.error(err);
@@ -860,7 +956,7 @@ const start = async () => {
     if (AtlasMenuItem) {
       app.get("/atlas/menu", async (request: any, reply: any) => {
         try {
-          const items = await AtlasMenuItem.find({}).sort({ category: 1, label: 1 });
+          const items = await AtlasMenuItem.find({}).sort({ category: 1, sortOrder: 1, label: 1 });
           reply.send(items);
         } catch (err) {
           console.error(err);
@@ -885,11 +981,23 @@ const start = async () => {
 
       app.post("/atlas/menu", async (request: any, reply: any) => {
         try {
-          const { label, value, price, category } = request.body || {};
+          const { label, value, price, category, sortOrder } = request.body || {};
           if (!label || !value || price == null || !category) {
             return reply.code(400).send({ error: "label, value, price, and category are required" });
           }
-          const created = await AtlasMenuItem.create({ label, value, price, category });
+          const cat = String(category);
+          let finalSort = sortOrder != null ? Number(sortOrder) : null;
+          if (finalSort === null || Number.isNaN(finalSort)) {
+            const maxRow = await AtlasMenuItem.findOne({ category: cat }).sort({ sortOrder: -1 }).select("sortOrder").lean();
+            finalSort = (maxRow?.sortOrder ?? -1) + 1;
+          } else {
+            const dup = await AtlasMenuItem.findOne({ category: cat, sortOrder: finalSort }).lean();
+            if (dup) {
+              const maxRow = await AtlasMenuItem.findOne({ category: cat }).sort({ sortOrder: -1 }).select("sortOrder").lean();
+              await AtlasMenuItem.updateOne({ _id: dup._id }, { $set: { sortOrder: (maxRow?.sortOrder ?? 0) + 1 } });
+            }
+          }
+          const created = await AtlasMenuItem.create({ label, value, price, category: cat, sortOrder: finalSort });
           reply.send(created);
         } catch (err) {
           console.error(err);
@@ -900,12 +1008,55 @@ const start = async () => {
       app.put("/atlas/menu/:id", async (request: any, reply: any) => {
         try {
           const { id } = request.params;
-          const { label, value, price, category } = request.body || {};
-          const updated = await AtlasMenuItem.findByIdAndUpdate(
-            id,
-            { ...(label != null && { label }), ...(value != null && { value }), ...(price != null && { price }), ...(category != null && { category }) },
-            { new: true }
-          );
+          const { label, value, price, category, sortOrder } = request.body || {};
+          const current = await AtlasMenuItem.findById(id);
+          if (!current) return reply.code(404).send({ error: "Menu item not found" });
+
+          const update: any = {};
+          if (label != null) update.label = label;
+          if (value != null) update.value = value;
+          if (price != null) update.price = price;
+
+          const newCat = category != null ? String(category) : null;
+          const catAfter = newCat ?? String(current.category);
+          const catChanged = newCat != null && newCat !== String(current.category);
+          if (newCat != null) update.category = newCat;
+
+          if (sortOrder != null) {
+            const next = Number(sortOrder);
+            const old = current.sortOrder ?? 0;
+            if (!catChanged) {
+              if (next !== old) {
+                const other = await AtlasMenuItem.findOne({
+                  category: String(current.category),
+                  sortOrder: next,
+                  _id: { $ne: id },
+                });
+                if (other) {
+                  await AtlasMenuItem.findByIdAndUpdate(other._id, { sortOrder: old });
+                }
+                update.sortOrder = next;
+              }
+            } else {
+              const other = await AtlasMenuItem.findOne({ category: catAfter, sortOrder: next, _id: { $ne: id } });
+              if (other) {
+                const maxRow = await AtlasMenuItem.findOne({ category: catAfter, _id: { $ne: id } })
+                  .sort({ sortOrder: -1 })
+                  .select("sortOrder")
+                  .lean();
+                await AtlasMenuItem.findByIdAndUpdate(other._id, { sortOrder: (maxRow?.sortOrder ?? 0) + 1 });
+              }
+              update.sortOrder = next;
+            }
+          } else if (catChanged) {
+            const maxRow = await AtlasMenuItem.findOne({ category: catAfter, _id: { $ne: id } })
+              .sort({ sortOrder: -1 })
+              .select("sortOrder")
+              .lean();
+            update.sortOrder = (maxRow?.sortOrder ?? -1) + 1;
+          }
+
+          const updated = await AtlasMenuItem.findByIdAndUpdate(id, update, { new: true });
           if (!updated) return reply.code(404).send({ error: "Menu item not found" });
           reply.send(updated);
         } catch (err) {
@@ -933,7 +1084,17 @@ const start = async () => {
             return reply.code(400).send({ error: "Body must contain an array 'items'" });
           }
           await AtlasMenuItem.deleteMany({});
-          const created = await AtlasMenuItem.insertMany(items);
+          const perCatIndex: Record<string, number> = {};
+          const enriched = (items as any[]).map((raw) => {
+            const c = String(raw.category ?? "");
+            let so = raw.sortOrder;
+            if (so == null || so === "") {
+              perCatIndex[c] = (perCatIndex[c] ?? -1) + 1;
+              so = perCatIndex[c];
+            }
+            return { ...raw, category: c, sortOrder: Number(so) };
+          });
+          const created = await AtlasMenuItem.insertMany(enriched);
           reply.send({ ok: true, count: created.length });
         } catch (err) {
           console.error(err);
@@ -958,9 +1119,16 @@ const start = async () => {
           if (!label || typeof label !== "string" || !label.trim()) {
             return reply.code(400).send({ error: "label is required" });
           }
+          const nextOrder = sortOrder != null ? Number(sortOrder) : 0;
+          const dup = await AtlasCategory.findOne({ sortOrder: nextOrder }).select("label").lean();
+          if (dup) {
+            const maxRow = await AtlasCategory.findOne().sort({ sortOrder: -1 }).select("sortOrder").lean();
+            const bumpTo = (maxRow?.sortOrder ?? 0) + 1;
+            await AtlasCategory.updateOne({ _id: dup._id }, { $set: { sortOrder: bumpTo } });
+          }
           const created = await AtlasCategory.create({
             label: label.trim(),
-            sortOrder: sortOrder != null ? Number(sortOrder) : 0,
+            sortOrder: nextOrder,
           });
           reply.send(created);
         } catch (err: any) {
@@ -973,9 +1141,26 @@ const start = async () => {
         try {
           const { id } = request.params;
           const { label, sortOrder } = request.body || {};
+          const current = await AtlasCategory.findById(id);
+          if (!current) return reply.code(404).send({ error: "Category not found" });
+
           const update: any = {};
           if (label != null) update.label = String(label).trim();
-          if (sortOrder != null) update.sortOrder = Number(sortOrder);
+
+          let swappedOtherId: string | null = null;
+          if (sortOrder != null) {
+            const nextOrder = Number(sortOrder);
+            const oldOrder = current.sortOrder ?? 0;
+            if (nextOrder !== oldOrder) {
+              const other = await AtlasCategory.findOne({ sortOrder: nextOrder, _id: { $ne: id } });
+              if (other) {
+                await AtlasCategory.findByIdAndUpdate(other._id, { sortOrder: oldOrder });
+                swappedOtherId = String(other._id);
+              }
+              update.sortOrder = nextOrder;
+            }
+          }
+
           const updated = await AtlasCategory.findByIdAndUpdate(id, update, { new: true });
           if (!updated) return reply.code(404).send({ error: "Category not found" });
           reply.send(updated);
@@ -1054,11 +1239,7 @@ const start = async () => {
       const exists = await users.findOne({ email: request.body.email });
       if (exists) return reply.send({ msg: "Email already registered" });
       const newUser = await users.create(request.body);
-      if (AtlasUser && !IS_REMOTE) {
-        AtlasUser.create(request.body).catch((err: any) =>
-          console.error("Atlas mirror failed (create user):", err?.message || err)
-        );
-      }
+      atlasMirror("create user", () => AtlasUser.create(request.body));
       reply.send(newUser);
     } catch (err) {
       console.log(err);
@@ -1114,8 +1295,7 @@ const start = async () => {
       newOrder.orderDetails = finalOrder;
       const orderCreated = await newOrder.save();
       reply.send(orderCreated);
-      // Mirror to Atlas orders (best-effort, non-blocking)
-      if (AtlasOrder && !IS_REMOTE) {
+      atlasMirror("create order", () =>
         AtlasOrder.create({
           serverName,
           tableNo,
@@ -1123,10 +1303,8 @@ const start = async () => {
           dailyOrderNumber: newOrder.dailyOrderNumber,
           dailyOrderDate: newOrder.dailyOrderDate,
           orderDetails: finalOrder,
-        }).catch((err: any) =>
-          console.error("Atlas mirror failed (create order):", err?.message || err)
-        );
-      }
+        })
+      );
     } catch (err) {
       console.log(err);
     }

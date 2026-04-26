@@ -38,6 +38,15 @@ const { Title, Text } = Typography;
 
 export type CategoryRecord = { _id: string; label: string; sortOrder?: number };
 
+function nextSortOrderForCategory(items: MenuItem[], categoryLabel: string) {
+  const key = categoryLabel.toLowerCase();
+  let max = -1;
+  for (const i of items) {
+    if (i.category.toLowerCase() === key) max = Math.max(max, i.sortOrder ?? 0);
+  }
+  return max + 1;
+}
+
 export default function AdminMenu() {
   const { refetch } = useMenu();
   const [items, setItems] = useState<MenuItem[]>([]);
@@ -112,14 +121,27 @@ export default function AdminMenu() {
   })();
 
   const itemsInSelectedCategory = selectedCategory
-    ? items.filter((i) => i.category.toLowerCase() === selectedCategory.toLowerCase())
+    ? [...items.filter((i) => i.category.toLowerCase() === selectedCategory.toLowerCase())].sort((a, b) => {
+        // Match the POS sort: 0 / unset = "no preference" → end (alphabetized); non-zero = priority.
+        const ao = a.sortOrder ?? 0;
+        const bo = b.sortOrder ?? 0;
+        if (ao > 0 && bo > 0) return ao - bo;
+        if (ao > 0) return -1;
+        if (bo > 0) return 1;
+        return a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+      })
     : [];
 
   const openAdd = (lockCategory?: string) => {
     setEditingItem(null);
     setAddWithCategoryLock(lockCategory ?? null);
     form.resetFields();
-    if (lockCategory) form.setFieldsValue({ category: [lockCategory] });
+    if (lockCategory) {
+      form.setFieldsValue({
+        category: [lockCategory],
+        sortOrder: nextSortOrderForCategory(items, lockCategory),
+      });
+    }
     setModalOpen(true);
   };
 
@@ -130,6 +152,7 @@ export default function AdminMenu() {
       label: record.label,
       price: typeof record.price === "object" ? (record.price?.large ?? record.price?.small) : record.price,
       category: [record.category],
+      sortOrder: record.sortOrder ?? 0,
     });
     setModalOpen(true);
   };
@@ -137,7 +160,7 @@ export default function AdminMenu() {
   const handleSubmit = async () => {
     try {
       const values = await form.validateFields();
-      const { label, price, category } = values;
+      const { label, price, category, sortOrder } = values;
       const categoryStr = Array.isArray(category) ? category[0] : category;
       let valueToSend: string =
         (editingItem as any)?.value ||
@@ -154,6 +177,7 @@ export default function AdminMenu() {
           value: valueToSend,
           price: Number(price),
           category: categoryStr,
+          sortOrder: sortOrder != null ? Number(sortOrder) : 0,
         });
         message.success("Item updated");
       } else {
@@ -162,6 +186,7 @@ export default function AdminMenu() {
           value: valueToSend,
           price: Number(price),
           category: categoryStr,
+          sortOrder: sortOrder != null ? Number(sortOrder) : undefined,
         });
         message.success("Item added");
       }
@@ -518,7 +543,7 @@ export default function AdminMenu() {
                   rowKey={(r) => r._id || r.value}
                   dataSource={itemsInSelectedCategory}
                   pagination={false}
-                  scroll={{ x: 560 }}
+                  scroll={{ x: 640 }}
                   columns={[
                     {
                       title: "Item",
@@ -526,6 +551,13 @@ export default function AdminMenu() {
                       key: "label",
                       width: 160,
                       render: (label: string) => <Text strong>{label}</Text>,
+                    },
+                    {
+                      title: "Order",
+                      dataIndex: "sortOrder",
+                      key: "sortOrder",
+                      width: 72,
+                      render: (n: number | undefined) => (n != null ? n : 0),
                     },
                     {
                       title: "Value",
@@ -605,6 +637,26 @@ export default function AdminMenu() {
               disabled={categoryLocked}
             />
           </Form.Item>
+          <Form.Item
+            name="sortOrder"
+            label="Display order (within category)"
+            initialValue={0}
+            extra={
+              editingItem
+                ? "Lower numbers appear first (1 before 2 before 3). Use 0 to leave it unprioritised — those items show after all numbered ones, alphabetised. If this number is already used in this category, the two items swap."
+                : "Lower numbers appear first in the POS (1, 2, 3…). Use 0 for no preference — unprioritised items show after numbered ones, alphabetised."
+            }
+            rules={[
+              {
+                validator: async (_, value) => {
+                  const n = value !== undefined && value !== null && value !== "" ? Number(value) : 0;
+                  if (Number.isNaN(n)) throw new Error("Enter a valid number");
+                },
+              },
+            ]}
+          >
+            <InputNumber min={0} step={1} precision={0} style={{ width: "100%" }} />
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -620,8 +672,25 @@ export default function AdminMenu() {
           <Form.Item name="label" label="Category name" rules={[{ required: true }]}>
             <Input placeholder="e.g. smoothies" />
           </Form.Item>
-          <Form.Item name="sortOrder" label="Display order (lower = first)" initialValue={0}>
-            <InputNumber min={0} style={{ width: "100%" }} />
+          <Form.Item
+            name="sortOrder"
+            label="Display order (lower = first)"
+            initialValue={0}
+            extra={
+              editingCategory
+                ? "If this number is already taken, the two categories swap positions."
+                : "If this number is already taken, the existing category moves to the end of the order list."
+            }
+            rules={[
+              {
+                validator: async (_, value) => {
+                  const n = value !== undefined && value !== null && value !== "" ? Number(value) : 0;
+                  if (Number.isNaN(n)) throw new Error("Enter a valid number");
+                },
+              },
+            ]}
+          >
+            <InputNumber min={0} step={1} precision={0} style={{ width: "100%" }} />
           </Form.Item>
         </Form>
       </Modal>

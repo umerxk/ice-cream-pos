@@ -12,8 +12,25 @@ import axios from "axios";
 import Category from "./Category";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { getCategoryIcon, getCategoryDisplayName } from "./adminMenuIcons";
+import billPrintCss from "./bill.css?raw";
 
 const { Meta } = Card;
+
+function waitForImages(doc: Document): Promise<void> {
+  const imgs = Array.from(doc.images);
+  return Promise.all(
+    imgs.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalHeight !== 0) return resolve();
+          if (img.complete && img.naturalHeight === 0) return resolve(); // broken image — still print
+          const done = () => resolve();
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+        })
+    )
+  ).then(() => undefined);
+}
 const { Search } = Input;
 function Crud() {
   const { wholeMenu, categories, wholeMenuCategories } = useMenu();
@@ -65,11 +82,19 @@ function Crud() {
   }, []);
 
   const lorder = async () => {
-    let { data } = await axios.get("http://localhost:5003/latest-order");
-    setOrderNumber(data[0].orderNumber);
-    setDailyOrderNumber(data[0].dailyOrderNumber);
-    setMyOrder([]);
-    setUserData(userFields);
+    try {
+      const { data } = await axios.get("http://localhost:5003/latest-order");
+      const latest = Array.isArray(data) ? data[0] : undefined;
+      setOrderNumber(latest?.orderNumber ?? 0);
+      setDailyOrderNumber(latest?.dailyOrderNumber ?? 0);
+    } catch (err) {
+      console.error("Failed to fetch latest order:", err);
+      setOrderNumber(0);
+      setDailyOrderNumber(0);
+    } finally {
+      setMyOrder([]);
+      setUserData(userFields);
+    }
   };
 
   const getFilteredData = (_data: any) => {
@@ -103,16 +128,50 @@ function Crud() {
   };
 
   const handlePrint = async () => {
-    const iframe: any = document.createElement("iframe");
-    let printContents: any = document?.getElementById("bill_");
-    printContents = printContents.innerHTML;
+    const billEl = document.getElementById("bill_");
+    if (!billEl) return;
 
+    const iframe = document.createElement("iframe");
     iframe.style.display = "none";
+    iframe.setAttribute("aria-hidden", "true");
     document.body.appendChild(iframe);
 
-    iframe.contentDocument.write(printContents);
-    iframe.contentDocument.close();
-    iframe.contentWindow.print();
+    const doc = iframe.contentDocument;
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
+      iframe.remove();
+      return;
+    }
+
+    const baseHref = new URL(import.meta.env.BASE_URL || "/", window.location.origin).href;
+    const bodyHtml = billEl.innerHTML;
+
+    doc.open();
+    doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"/><base href="${baseHref}"/><style>${billPrintCss}</style></head><body>${bodyHtml}</body></html>`);
+    doc.close();
+
+    await waitForImages(doc);
+    // One frame so layout/paint catches up before print (helps thermal printers / WebKit).
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+
+    let detached = false;
+    const cleanup = () => {
+      if (detached) return;
+      detached = true;
+      iframe.remove();
+    };
+    const fallbackTimer = window.setTimeout(cleanup, 60_000);
+    win.addEventListener(
+      "afterprint",
+      () => {
+        window.clearTimeout(fallbackTimer);
+        cleanup();
+      },
+      { once: true }
+    );
+
+    win.focus();
+    win.print();
   };
 
   const getPrice = (val: any, itemSize = "large") => {

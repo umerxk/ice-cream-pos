@@ -10,6 +10,7 @@ const MenuItemSchema = new mongoose.Schema(
       // Can be number or { small: Number, large: Number }
     },
     category: { type: String, required: true },
+    sortOrder: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

@@ -8,7 +8,11 @@ const ReceiptPrinter = ({
 }: any) => {
   return (
     <div className="receipt app" id="bill_" style={{ display: "none" }}>
-      <img src={"logo.png"} style={{ height: 100, width: 100, marginTop: 0 }} />
+      <img
+        src={new URL("logo.png", window.location.origin + import.meta.env.BASE_URL).href}
+        alt=""
+        style={{ height: 100, width: 100, marginTop: 0 }}
+      />
       <div
         style={{
           display: "flex",
