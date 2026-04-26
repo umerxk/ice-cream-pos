@@ -355,9 +355,9 @@ export default function AdminMenu() {
             menu={{
               items: [
                 { key: "add-cat", icon: <PlusOutlined />, label: "Add category", onClick: openAddCategory },
-                { key: "import-cat", label: "Import default categories", onClick: handleSeedCategories, disabled: seedCategoriesLoading },
+                // { key: "import-cat", label: "Import default categories", onClick: handleSeedCategories, disabled: seedCategoriesLoading },
                 { type: "divider" },
-                { key: "import-menu", label: "Import full menu (one-time)", onClick: handleSeedFromStatic, disabled: seedLoading },
+                // { key: "import-menu", label: "Import full menu (one-time)", onClick: handleSeedFromStatic, disabled: seedLoading },
               ],
             }}
           >
@@ -379,12 +379,12 @@ export default function AdminMenu() {
                 <Button type="primary" icon={<PlusOutlined />} onClick={openAddCategory} size="large">
                   Add category
                 </Button>
-                <Button loading={seedCategoriesLoading} onClick={handleSeedCategories} size="large">
+                {/* <Button loading={seedCategoriesLoading} onClick={handleSeedCategories} size="large">
                   Seed categories
-                </Button>
-                <Button loading={seedLoading} onClick={handleSeedFromStatic} size="large">
+                </Button> */}
+                {/* <Button loading={seedLoading} onClick={handleSeedFromStatic} size="large">
                   Seed menu
-                </Button>
+                </Button> */}
               </Space>
             </div>
 
@@ -403,9 +403,9 @@ export default function AdminMenu() {
                     <Button type="primary" icon={<PlusOutlined />} onClick={openAddCategory}>
                       Add category
                     </Button>
-                    <Button loading={seedCategoriesLoading} onClick={handleSeedCategories}>
+                    {/* <Button loading={seedCategoriesLoading} onClick={handleSeedCategories}>
                       Import default categories
-                    </Button>
+                    </Button> */}
                   </Space>
                 </Empty>
               </Card>
